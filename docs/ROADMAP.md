@@ -37,6 +37,19 @@ dan melaporkan hasil, risiko teknis, dan bukti; keberatan teknis disampaikan di 
 
 **Antrean kerja (urut; ditetapkan ChatGPT, diperbarui setiap merge)**
 
+**Prioritas pengembangan lanjutan — keputusan Owner 2 Desember 2026.** Paket berikut merupakan satu jalur pengembangan setelah Tahap 0 resmi `PASS`; bukan perubahan prioritas observer maupun izin implementasi saat ini. Urutan internal adalah utama, tinggi, lalu pendukung. Jalur riset yang sudah diizinkan pada 12 November tetap berlaku tanpa perubahan.
+
+| Komponen | Prioritas | Target dan bukti kelulusan |
+|---|---|---|
+| Katarina Time Machine | Utama | Simulasi hingga 10.000 skenario menggunakan tick historis broker yang memenuhi aturan data; evaluasi BUY dan SELL, probabilitas TP/SL dengan spread, slippage dan volatilitas. Catat prediksi sebelum hasil diketahui dan ukur kalibrasi serta akurasi terhadap hasil berikutnya pada data evaluasi yang sah, tanpa look-ahead atau tuning pada holdout. |
+| Scanner | Tinggi | Peringkat peluang berdasarkan kualitas bukti, konteks dan hasil estimasi Time Machine; keluaran yang dapat diaudit, termasuk alasan tidak memilih peluang. |
+| Entry/Exit | Tinggi | Evaluasi alternatif entry, SL dan TP berdasarkan hasil simulasi dan biaya transaksi; buktikan hasil di luar sampel menurut protokol validasi yang berlaku. |
+| Risk | Tinggi | Validasi ulang risiko setiap keputusan melalui Risk Governor independen; tolak keputusan yang melanggar batas atau tidak mempunyai bukti yang memadai. |
+| Alerts | Pendukung | Deteksi perubahan kondisi pasar atau risiko dan kirim pemberitahuan yang dapat ditelusuri; alert bukan perintah eksekusi. |
+
+**Status paket:** menunggu prasyarat Tahap 0; dokumentasi saja. Yura mengoordinasikan spesifikasi dan review, Claude melaksanakan setelah prasyarat dan izin yang berlaku terpenuhi. Tidak mengubah sistem berjalan, kode trading, konfigurasi promosi, observer, atau kewenangan DEMO/LIVE. Parameter strategi privat, kredensial dan tick broker tidak dipublikasikan.
+
+
 **Audit kelemahan dan pembaruan 30 Okt 2026:** [Laporan Claude — kelemahan dan tugas perbaikan](maintenance/KATARINA_WEAKNESSES_CLAUDE_REVIEW_20261030.md) mencatat prioritas K-01 s.d. K-10 serta status code/CI/VPS; status real-time di [PROJECT_STATUS](PROJECT_STATUS.md).
 
 **Urgensi disepakati Owner, 30 Oktober 2026:** stabilkan bukti observasi 10 hari bursa dan validasi jam broker **lebih dulu**. Penyelesaian kode, merge, deployment, serta kelulusan hari bursa **empat status terpisah**. Detail diagnosis/hasil perbaikan ada di [REPAIR_HISTORY](REPAIR_HISTORY.md), status mesin sesaat di [PROJECT_STATUS](PROJECT_STATUS.md). Google Jules hanya menulis kode GitHub; tidak mengoperasikan VPS.
