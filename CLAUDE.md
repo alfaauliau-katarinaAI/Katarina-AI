@@ -1,5 +1,7 @@
 # CLAUDE.md — peta cepat repositori Katarina AI
 
+> **Update Yura 3 Desember 2026:** Stage 0 PASS 9/9, 10 hari bursa, 98,0658% success rate, 0 order. [Bukti resmi](docs/maintenance/STAGE0_COMPLETION_20261203.md). Catatan lama bahwa Stage 0 belum lulus adalah historis. Tahap 1 belum PASS; LIVE OFF dan gerbang promosi tetap berlaku.
+
 **D9 diputuskan Owner 10 Nov:** jendela jeda harian Tahap 0 = 17:00 New York −15/+60 mulai 11 Nov 00:00 UTC (`ROLLOVER_D9_EFFECTIVE_UTC`, RH-015); D8 −15/+30 berlaku 5–10 Nov.
 **Pratinjau sesi per simbol D9, 9 Nov 2026 (belum aktif):** evaluator per simbol dan CLI read-only
 `scripts/ai/preview_broker_sessions.py`; bukti, format input dan batasnya di
