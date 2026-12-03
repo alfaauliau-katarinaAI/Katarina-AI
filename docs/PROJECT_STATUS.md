@@ -1,6 +1,6 @@
 # Status Katarina AI — snapshot operasional
 
-**Snapshot VPS:** 3 Desember 2026, 08:52 WIB (audit read-only). **Status repository:** diperbarui setelah CI main #318 PASS, 3 Desember 2026. Status ini menggantikan snapshot Oktober/November; sejarah tetap tersedia di Git dan [REPAIR_HISTORY](REPAIR_HISTORY.md). Prioritas dan acceptance hanya di [ROADMAP](ROADMAP.md); keputusan yang belum final di [MEETING](ROADMAP_DISCUSSION.md).
+**Snapshot VPS:** 3 Desember 2026, 23:40 WIB (receipt observer). **Status repository:** setelah CI main #318 PASS, 3 Desember 2026; #319 masih review. Status ini menggantikan snapshot Oktober/November; sejarah tetap tersedia di Git dan [REPAIR_HISTORY](REPAIR_HISTORY.md). Prioritas dan acceptance hanya di [ROADMAP](ROADMAP.md); keputusan yang belum final di [MEETING](ROADMAP_DISCUSSION.md).
 
 ## Ringkasan terverifikasi
 
@@ -8,20 +8,21 @@
 |---|---|---|
 | Tahap 0 | **PASS 9/9**, 3 Des 07:30 WIB; 10 hari berturut-turut; 22.106/22.542 siklus OK (98,0658%); 105.315/105.315 snapshot cocok; 0 order | [Bukti lengkap](maintenance/STAGE0_COMPLETION_20261203.md); tidak perlu mengulang periode acceptance; observer terus berjalan |
 | Mode & kewenangan | **Research-only, Level 0, LIVE OFF** | Tidak ada izin promosi, DEMO/LIVE atau perubahan risiko baru |
-| Observer VPS | Scheduled task Running, status WAITING, 19.094 siklus runtime, 12.737 sukses, 0 kegagalan beruntun, 0 order; heartbeat 08:51 WIB | Counter runtime bukan denominator resmi Tahap 0 |
+| Observer VPS | Scheduled task Running, status WAITING, 19.880 siklus runtime, 0 kegagalan beruntun, 0 order; heartbeat 23:39:56 WIB | Counter runtime bukan denominator resmi Tahap 0 |
 | Deployment kode VPS | `05459b68818fa8f9e6b8fc6be8166f4e4d733459`; worktree bersih | Tidak ada deploy atau restart pada audit ini; KAT-CG-05 tetap berlaku |
-| Kapasitas VPS | RAM total 2.096.604 KiB, tersedia 631.360 KiB pada 08:52 WIB | Riset berat harus terisolasi; pembatas resource dan bukti noninterference tetap diperlukan |
+| Kapasitas VPS | RAM total 2.096.604 KiB, tersedia 606.964 KiB pada audit 23:33 WIB | Riset memakai folder terpisah dan guard resource; pilot RAM <450 MiB berhenti sesuai desain |
 | Tahap 1 | **PASS resmi 4/4**; 32/32 tes VPS, reproduksi Claude, persetujuan Owner dan CI main lulus; [bukti](research/STAGE1_ACCEPTANCE_20261203.md) | Alat validasi lulus; bukti sintetis bukan profitabilitas |
-| Data historis broker | **DATA_BLOCKED** — jam bar historis independen dan M5 broker pre-cutoff belum terbukti | [#255](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/255); kedua DC menunjuk host produksi yang sama; jangan initialize terminal produksi untuk riset |
-| Akuisisi data eksternal | Draft [#313](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/313); perbaikan pemicu manual `c461013` CI PASS | Smoke sebelumnya HTTP 503, 33.761 tick, INCOMPLETE; Dukascopy bukan Valetax |
+| Data historis broker | **DATA_BLOCKED** untuk backtest resmi; akses M5 broker PASS; diagnostik XAU 20/20 dan EURUSD 5/5 cocok setelah penggantian referensi Maret | [#255](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/255); pilot MT5 aktif terbatas disetujui Owner 3 Des; formal V2, clock tick, coverage, sesi, biaya dan manifest belum PASS |
+| Akuisisi data eksternal | Draft [#313](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/313); guard cutoff/no-overwrite `b908d257` CI PASS | Smoke sebelumnya HTTP 503, 33.761 tick, INCOMPLETE; Dukascopy bukan Valetax |
 | Dokumentasi | PR [#318](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/318) MERGED `52a7217`; [CI main 47090432320](https://github.com/alfaauliau-katarinaAI/Katarina-AI/actions/runs/47090432320) PASS | Pengecualian approval akun berbeda hanya #318; branch #318 otomatis terhapus |
+| Time Machine | 42 tes replay, 10.000 fixture stress dan 9 tes prototipe probabilitas + 10.000 jalur sintetis PASS | Belum terintegrasi, kalibrasi pasar belum terbukti; bukti [#262](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/262) |
 | Risiko | Risk Governor independen; batas drawdown utama 35% sesuai aturan Owner | Batas bukan klaim aman untuk live; jangan longgarkan; profil demo dan gerbang promosi tetap terpisah |
 
 ## Pekerjaan belum selesai
 
 - Guarded cleanup branch #317 yang redundan; isi prioritas telah terintegrasi dalam #318.
-- Validasi dataset historis broker #255, lalu spesifikasi Time Machine/Scanner/Entry-Exit/Risk/Alerts mengikuti ROADMAP.
-- #255: clock historis, sumber data broker terisolasi, cakupan dan hash dataset sebelum backtest. Usulan satu VPS tidak menghapus syarat isolasi atau mengizinkan MT5 kedua di host produksi.
+- Antrean tunggal A0–A5 mengikuti ROADMAP; A0 data trust dan A1 Time Machine prioritas, pengembangan teknis paralel tanpa kenaikan kewenangan.
+- #255: review V2 clock, tick/cost/session/coverage dan freeze dataset. Jalur pilot satu MT5 aktif read-only dengan guard terbatas; tidak ada terminal kedua, bulk atau backtest tanpa bukti.
 - WP6: bukti pemulihan otomatis pascareboot masih belum terverifikasi; status historis preflight NOT_READY (autologon) lihat [panduan](operations/WP6_OBSERVER_STARTUP.md) dan RH-014.
 - Jadwal sesi broker per simbol dan validitas tanggal efektif belum terbukti lengkap; lihat [D9 preview](maintenance/D9_SYMBOL_SESSION_PREVIEW_20261109.md).
 - Review independen, validasi strategi, bukti biaya aktual dan holdout tetap terpisah. Jangan mengulang atau membuka holdout untuk tuning.

@@ -1,5 +1,10 @@
 # Perubahan material Katarina AI
 
+## 2026-12-04 — Roadmap Agentic Trading (mandat Owner)
+
+- Konsolidasikan antrean menjadi A0–A5, satu jalur agentic dari data trust, Time Machine, scanner, decision/risk, riset mandiri sampai kalibrasi dan trading terkendali. Bagian aturan tetap Owner dan prasyarat akun riil dipertahankan byte-for-byte secara teks; detail WP lama tersedia pada revisi Git yang ditautkan di ROADMAP.
+- Sinkronkan CLAUDE dan PROJECT_STATUS dengan bukti #255/#262: XAU 20/20 dan EURUSD 5/5 diagnostik, prototipe probabilitas sintetis 9/9 serta 10.000 jalur. Belum ada kelulusan formal V2, kalibrasi nyata, perubahan kode produksi, order, promosi atau otorisasi baru. PR #319 menjadi dependensi closeout, bukan waiver review.
+
 ## 2026-12-03 — Penutupan formal Tahap 1
 
 - #318 squash-merged `52a721787891487af6f87238473521229da4a1f3` 17:52 WIB; review teknis Claude pada `d940bed6` PASS, CI pra-merge 47086685067 dan pasca-merge 47090432320 PASS. Owner menyetujui pengecualian approval akun berbeda khusus #318 (komentar 7375898728). Tahap 1 alat validasi resmi PASS 4/4; Level 0 dan LIVE OFF tetap.
