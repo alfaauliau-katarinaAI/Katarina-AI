@@ -1,5 +1,9 @@
 # Perubahan material Katarina AI
 
+## 2026-12-04 - A0 Historical Clock Validator V2 specification
+
+- Proposal review V2 cross-feed with explicit raw range rejection, reference lineage, fixed correlation diagnostics, scope and no extrapolation. Evidence 2025 three late-date PASS and four older queries rejected; formal clock and dataset gates remain BLOCKED. No source/runtime changes, no orders.
+
 ## 2026-12-03 — Tahap 0 PASS (bukti operasional)
 
 - Validasi resmi VPS 07:30 WIB: 9/9, streak 10/10, 98,0658% (22.106/22.542), 105.315 rekonsiliasi cocok, 0 order. [Laporan](docs/maintenance/STAGE0_COMPLETION_20261203.md).
