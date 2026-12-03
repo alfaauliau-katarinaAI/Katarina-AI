@@ -93,3 +93,31 @@ Batas yang tersisa: trimming 5 return menahan satu sampai dua spike bersama, buk
 manipulasi sistematis banyak bar; sumber referensi tetap harus dipilih dan dipin
 sebelum evaluasi. Penguatan ini dapat membuat lebih banyak sampel BLOCKED (fail-closed);
 efeknya pada sampel privat VPS belum diuji ulang.
+
+### V2.3 — preregistrasi F8 (sebelum tes sintetis)
+
+Pertahankan seluruh veto V2.2, termasuk replay, Pearson 0,95, margin 0,10,
+27 kandidat, minimal 100 pasangan informatif dan trimming lima per feed.
+Tambahkan veto berikut untuk setiap duel pemenang Pearson terhadap pesaing.
+Gunakan timestamp raw yang sama dengan return nonnol di ketiga seri (raw,
+referensi pemenang dan referensi pesaing). Semua ambang inklusif.
+
+- Pearson sebelum dan sesudah trimming bersama harus mencapai 0,95 dengan
+  margin 0,10. Hapus union lima |return| terbesar dari masing-masing **tiga**
+  seri (tie menurut waktu); kedua skor memakai baris tersisa yang identik,
+  minimal 100. Pemeriksaan trimmed individual lama tetap berlaku.
+- Spearman (Pearson atas midrank dengan ties) pemenang minimal 0,85 dengan
+  margin minimal 0,10. Ranking membatasi pengaruh amplitudo.
+- Minimal 80% arah return pemenang sesuai dengan raw, dengan keunggulan
+  minimal 10 poin persentase. Setiap timestamp memiliki satu suara.
+- Bagi window raw terdaftar menjadi empat bagian waktu berdurasi sama.
+  Setiap bagian memerlukan 20 pasangan informatif bersama, Pearson
+  pemenang minimal 0,80 dan margin minimal 0,10. Ini menguji kestabilan
+  sepanjang hari termasuk saat observasi hilang.
+- Batasi pangsa 10% observasi teratas (dibulatkan ke atas) terhadap jumlah
+  absolut kontribusi kovarians pemenang pada 65%. Kontribusi adalah
+  |(x-mean(x))*(y-mean(y))|. Nol varians atau bukti kurang menolak duel.
+
+Ambang ini merupakan kebijakan diagnostik konservatif sintetis yang belum
+dikalibrasi secara ekonomi. Satu veto cukup untuk menolak. Tidak ada
+pemilihan kandidat pengganti setelah veto. Formal gate tetap BLOCKED.
