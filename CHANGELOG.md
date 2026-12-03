@@ -5,6 +5,7 @@
 - Validasi resmi VPS 07:30 WIB: 9/9, streak 10/10, 98,0658% (22.106/22.542), 105.315 rekonsiliasi cocok, 0 order. [Laporan](docs/maintenance/STAGE0_COMPLETION_20261203.md).
 - Konsolidasi prioritas Time Machine dan empat modul dari #317 ke #318; PROJECT_STATUS menjadi satu snapshot terkini, status lama dipertahankan di Git, tabel Stage 0 dan handoff diselaraskan.
 - Audit 996 berkas baseline `05459b6`: duplikat blob nonkosong hanya 2 tombstone pengaman dan 9 file inisialisasi paket/tes; keduanya dilindungi. Tidak ada penghapusan source tanpa bukti dependensi.
+- Acceptance teknis Stage 1: 32/32 tes VPS dan 4/4 kriteria, fixture deterministik dengan hash identik; [bukti](docs/research/STAGE1_ACCEPTANCE_20261203.md), formal review/Owner pending.
 - Dokumentasi saja; tidak mengubah runtime, cutoff, threshold, otorisasi, atau gerbang promosi.
 
 ## 2026-11-13 — Satu tubuh: executor universal MT5 + riset adaptif + probe sesi masuk `main`
