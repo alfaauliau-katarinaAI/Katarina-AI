@@ -1,5 +1,10 @@
 # Perubahan material Katarina AI
 
+## 2026-12-03 — Tahap 0 PASS (bukti operasional)
+
+- Validasi resmi VPS 07:30 WIB: 9/9, streak 10/10, 98,0658% (22.106/22.542), 105.315 rekonsiliasi cocok, 0 order. [Laporan](docs/maintenance/STAGE0_COMPLETION_20261203.md).
+- Dokumentasi saja; tidak mengubah runtime, cutoff, threshold, otorisasi, atau gerbang promosi.
+
 ## 2026-11-13 — Satu tubuh: executor universal MT5 + riset adaptif + probe sesi masuk `main`
 
 - Keputusan Owner U1–U5 (13 Nov 02:23–02:27 WIB): kemampuan penuh LIVE/DEMO di software, arsitektur EA executor disetujui, P-0001 disahkan untuk software executor saja, uji terminal setelah Stage 0, uji strategi diinginkan.
