@@ -35,3 +35,36 @@ Data lama belum terakses melalui range API saat ini. Ini bukan bukti seluruh his
 CALENDAR_VERIFIED: PASS existing BLS calendar; NFP consensus still blocked. CROSSFEED_DIAGNOSTIC: 2026 selected samples PASS, 2025 selected late samples PASS. BROKER_M5_COVERAGE: BLOCKED (older history inaccessible in sampled queries, full seven-symbol coverage unproven). UTC_CLOCK_EVIDENCE: BLOCKED pending reviewed V2 and full scope. DEV_CUTOFF_SAFE: PASS for bounded samples only, full dataset NOT_TESTED. DATASET_SHA256: NOT_TESTED full dataset. READY_TO_BACKTEST: BLOCKED. No orders, no runtime deployment.
 
 Next single task: reviewer approves/revises V2 criteria, then offline implementation and verified scope mapping. Preserve old failed reports and all holdout/Owner gates.
+
+### Menjalankan diagnostik offline
+
+Gunakan potongan development yang sudah dikurasi dan diautentikasi di luar
+validator. Satu plan memuat dua objek `broker` dan `reference` sesuai
+`Feed` di `src/katarina/research/historical_clock_v2.py`. Catat asal arsip
+(termasuk commit/blob bila ada) dalam `reference_origin`, identitas/status
+review di `reviewer`, serta batas `max_log_error_ppm` sebelum evaluasi.
+Batas tersebut berlaku untuk semua close berpasangan pada kandidat pemenang.
+Untuk sumber pengganti, simpan plan dan hasil gagal sebelumnya, lalu cantumkan
+digest plan sebelumnya dan alasan penggantian di origin plan baru.
+
+Setiap file JSON feed memiliki `metadata` (source, symbol, clock, minutes)
+dan `bars` berupa daftar [epoch open, open, high, low, close]. Range
+[start,end) dan SHA-256 byte file berasal dari manifest tepercaya. Pin SHA-256
+plan lengkap (termasuk version) menggunakan canonical_json_bytes(asdict(plan))
+di luar laporan. Jalankan pada salinan privat:
+
+```sh
+python scripts/research/historical_clock_v2.py plan.json PLAN_SHA raw.json ref.json > report.json
+python scripts/research/historical_clock_v2.py plan.json PLAN_SHA raw.json ref.json --verify report.json
+```
+
+Exit 0 mensyaratkan diagnostic PASS. Evidence hanya mencakup pasangan return
+di observed. Fungsi matching_clock_rules menghitung ulang sampel dan
+mengembalikan semua aturan konsisten beserta offset standarnya. Beberapa
+aturan berarti ambigu. Formal gate tetap BLOCKED.
+
+Untuk blob Git SHA-1 atas byte paket asli, isi reference_blob_oid. Identitas
+blob dan digest SHA-256 diperiksa pada byte yang sama. Gunakan
+replaces_plan_sha256 dan replacement_reason berpasangan untuk revisi sumber.
+Batas skala juga membatasi log(high/low) dan perubahan log-close berurutan
+sebelum agregasi. Batas diagnostik ini masih memerlukan review independen.
