@@ -115,7 +115,7 @@ Lampiran A — [Rencana kerja perbaikan](#lampiran-a--rencana-kerja-perbaikan-un
 | Tahap | Alat yang sudah ada di `main` | Kelulusan resmi menurut roadmap |
 |---|---|---|
 | 0 — Observer & data | Ledger siklus, tick broker harian, uji putus-sambung, `check_stage0_health.py`, simbol inti `--universe` (WP1) | PASS 9/9 — 3 Desember 2026; [bukti](maintenance/STAGE0_COMPLETION_20261203.md) |
-| 1 — Validasi ilmiah | `research/validation.py`, `validate_strategy.py`, [protokol](research/VALIDATION_PROTOCOL.md) | Belum lulus |
+| 1 — Validasi ilmiah | `research/validation.py`, `validate_strategy.py`, [protokol](research/VALIDATION_PROTOCOL.md) | PASS teknis 4/4; [bukti acceptance](research/STAGE1_ACCEPTANCE_20261203.md); pengesahan formal menunggu review/Owner |
 | 2 — Market intelligence | `research/market_intelligence.py` (`market-filter`), `research/context_export.py`, `research/blocker_ladder.py` (WP9a, diagnosis WAIT) | Belum lulus |
 | 3 — Risk & execution | `research/demo_readiness.py` (`DemoRiskOverlay`), `check_demo_readiness.py` | Belum lulus |
 | 4 — Adaptive strategy | Modul riset/adaptasi lama di `intelligence/`: `perception/adaptive_regime.py`, `lab/adaptive_strategy_library.py`, `lab/adaptive_walkforward.py`, `lab/autonomous_strategy_discovery.py` | Pembuktian resmi **belum dimulai** (butuh Tahap 0–3 dan kandidat terdaftar) |
