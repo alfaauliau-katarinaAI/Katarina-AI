@@ -27,7 +27,7 @@ Status operasional satu sumber: `docs/PROJECT_STATUS.md`; checkpoint historis di
 ## Apa ini
 
 **Posisi roadmap (28 Okt; WP1–WP3, WP8a, WP9a, WP9b, WP11, WP12 selesai):** alat Tahap 0–3 sudah di `main` (#173–#175, #177–#179, WP1 #184; tabel "Peta alat per tahap"
-di `docs/ROADMAP.md`; rencana kerja dan status paket di Lampiran A R0/R5; status operasional di `docs/PROJECT_STATUS.md`). Tahap 0 **PASS 9/9** (3 Desember 2026); observer tetap berjalan. Tahap 1 belum lulus secara formal; baca ROADMAP dan PROJECT_STATUS sebelum bekerja. Alat tersedia ≠ tahap lulus ≠ trading diaktifkan.
+di `docs/ROADMAP.md`; rencana kerja dan status paket di Lampiran A R0/R5; status operasional di `docs/PROJECT_STATUS.md`). Tahap 0 **PASS 9/9** (3 Desember 2026); observer tetap berjalan. Tahap 1 PASS teknis 4/4 ([bukti](docs/research/STAGE1_ACCEPTANCE_20261203.md)), pengesahan formal menunggu review/Owner; baca ROADMAP dan PROJECT_STATUS sebelum bekerja. Alat tersedia ≠ tahap lulus ≠ trading diaktifkan.
 
 Sistem riset trading MT5 berbasis Python (bahasa dokumen utama: Indonesia).
 **Kemampuan eksekusi universal (keputusan Owner U1–U5, 13 Nov 2026)**: executor DEMO/REAL/CONTEST ada di kode (`engines/demo_execution.py` `UniversalExecutionBoundary`, `engines/account_authorization.py`, `demo/universal_forward.py`, rincian `docs/MT5_UNIVERSAL_EXECUTION.md`), tetapi **tanpa otorisasi akun + hash strategi dari Owner tidak ada order**; default `execution_authorizations: []` dan `--audit-only`. P0 (race Python `order_send`) terbuka: REAL tidak diotorisasi sebelum EA MQL5 executor terbukti. Observer Stage 0 tetap terikat login/server yang dideklarasikan. Mode DEMO forward dan
