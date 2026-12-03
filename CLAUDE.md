@@ -1,5 +1,7 @@
 # CLAUDE.md — peta cepat repositori Katarina AI
 
+> **Update Yura 3 Desember 2026:** Stage 0 PASS 9/9, 10 hari bursa, 98,0658% success rate, 0 order. [Bukti resmi](docs/maintenance/STAGE0_COMPLETION_20261203.md). Catatan lama bahwa Stage 0 belum lulus adalah historis. Tahap 1 belum PASS; LIVE OFF dan gerbang promosi tetap berlaku.
+
 **D9 diputuskan Owner 10 Nov:** jendela jeda harian Tahap 0 = 17:00 New York −15/+60 mulai 11 Nov 00:00 UTC (`ROLLOVER_D9_EFFECTIVE_UTC`, RH-015); D8 −15/+30 berlaku 5–10 Nov.
 **Pratinjau sesi per simbol D9, 9 Nov 2026 (belum aktif):** evaluator per simbol dan CLI read-only
 `scripts/ai/preview_broker_sessions.py`; bukti, format input dan batasnya di
@@ -11,22 +13,21 @@ jadwal kurang/lebih simbol diblokir, hash universe dicatat, API membutuhkan scop
 
 **Peran (Owner, 29 Okt 2026): ChatGPT = manager (akses penuh: roadmap, antrean, merge, VPS); Claude = eksekutor rencana ChatGPT. Mulai dari `docs/ROADMAP.md` bagian "Mulai di sini"; rapat di `docs/ROADMAP_DISCUSSION.md`. Aturan tetap Owner (bagian 1–7) tetap berlaku.**
 
-Ringkasan untuk sesi berikutnya agar tidak perlu membaca ulang seluruh repo (~800 berkas setelah perampingan 22 Okt).
+Ringkasan untuk sesi berikutnya agar tidak perlu membaca ulang seluruh repo (audit 3 Desember 2026: 996 berkas pada baseline `05459b6`).
 **PRIORITAS AUDIT MANAGER (30 Okt 2026):** WP13 PR #233 sudah direvisi Jules + manager dengan probe NTP terukur, dua sampel tick bergerak, audit/recovery dan cutoff Stage 0. Sesi Jules dijeda untuk integrasi; jangan menulis ulang dari sandbox lamanya. Review HEAD terbaru dan hasil CI, bukan audit HEAD lama `642efe2a`. Bukti waktu live D6 berbeda dari bukti historis WP8c. WP8c #230, WP10a #231, WP10b #225 sudah merged dan kartu Jules diarsipkan. Bedakan CODE DONE / MERGED / DEPLOYED / STAGE0 PASSED; status VPS terkini di PROJECT_STATUS. [Audit lama](docs/maintenance/KATARINA_WEAKNESSES_CLAUDE_REVIEW_20261030.md) dan [laporan Claude](docs/maintenance/CLAUDE_PR_CLEANUP_REPORT_20261030.md) tetap menjadi riwayat temuan untuk diverifikasi penutupannya.
 
 **Peta dokumentasi (keputusan Owner, 30 Oktober 2026):** `docs/ROADMAP.md` = perjalanan, milestone, antrean dan acceptance; `docs/ROADMAP_DISCUSSION.md` = **MEETING**, hanya hal belum diputuskan; `docs/REPAIR_HISTORY.md` = **hasil perbaikan yang benar-benar diterapkan, apa yang diubah, dan buktinya**. Jangan menyalin satu log ke ketiga tempat.
 **Coding gate aktif (4 Nov 2026, RH-013): jalankan `code_change_gate.py --quick` sebelum commit; exit 3 = berhenti dan analisis akar masalah. Tahap 0 investigasi: `check_stage0_health.py --breakdown`, keputusan D8. WP6: `scripts/ai/wp6_startup_preflight.py` (konfigurasi, maks `READY_FOR_REBOOT_TEST`) dan `scripts/ai/wp6_reboot_check.py` (baseline/check; `READY_AFTER_REBOOT` hanya setelah reboot nyata), launcher di `ops/windows/`.**
 **Perapian codebase (4 Nov 2026, mandat Owner #278): status `CODEBASE_CLEAN_BUT_STAGE_GATE_BLOCKED` — ledger `docs/maintenance/CODEBASE_CLEANUP_20261103.md`, bukti RH-012. Telusuri error lewat `python scripts/governance/reason_code_index.py --find KODE`. Aturan DST hanya di `src/katarina/domain/market_calendar.py`.**
 **WP13 / jam MT5 (30 Okt 2026): sebelum menangani PR #233 atau VPS, baca [laporan audit dan handoff Claude](docs/maintenance/WP13_CLOCK_CLAUDE_HANDOFF_20261030.md). Bukti dokumen broker historis belum tersedia pada audit lama; jalur live D6 kini memerlukan NTP fresh terukur. Jangan klaim deploy atau kelulusan Tahap 0 sebelum bukti aktual.**
-Status operasional satu sumber: `docs/PROJECT_STATUS.md`; ringkasan teknis per commit/PR: `CHANGELOG.md`. Aturan tahap 0–5, gerbang promosi, dan holdout tetap di roadmap; riwayat serah-terima lama ada di Git (folder `archive/` dihapus 21 Oktober).
+Status operasional satu sumber: `docs/PROJECT_STATUS.md`; checkpoint historis di bawah tidak menggantikan snapshot terkini; ringkasan teknis per commit/PR: `CHANGELOG.md`. Aturan tahap 0–5, gerbang promosi, dan holdout tetap di roadmap; riwayat serah-terima lama ada di Git (folder `archive/` dihapus 21 Oktober).
 
-**WP13 — revisi integrasi 30 Okt:** checkpoint Jules disimpan, sesi dijeda untuk review manager pada PR #233 existing. Jalur canonical baru memakai probe NTP terukur + dua sampel tick bergerak; tidak ada bypass environment. `--since` mengecualikan hari parsial dan membatasi as-of. Review source/negative tests/manifest/CI HEAD final sebelum merge; revisi draft ini belum deploy atau lulus Tahap 0. Jalur LIVE_FEED_CLOCK D6 terpisah dari bukti historis WP8c.
+**Riwayat WP13 — revisi integrasi 30 Okt (historis):** checkpoint Jules disimpan, sesi dijeda untuk review manager pada PR #233 existing. Jalur canonical baru memakai probe NTP terukur + dua sampel tick bergerak; tidak ada bypass environment. `--since` mengecualikan hari parsial dan membatasi as-of. Review source/negative tests/manifest/CI HEAD final sebelum merge; revisi draft ini belum deploy atau lulus Tahap 0. Jalur LIVE_FEED_CLOCK D6 terpisah dari bukti historis WP8c.
 
 ## Apa ini
 
 **Posisi roadmap (28 Okt; WP1–WP3, WP8a, WP9a, WP9b, WP11, WP12 selesai):** alat Tahap 0–3 sudah di `main` (#173–#175, #177–#179, WP1 #184; tabel "Peta alat per tahap"
-di `docs/ROADMAP.md`; rencana kerja dan status paket di Lampiran A R0/R5; status operasional di `docs/PROJECT_STATUS.md`). Tahap 0 sedang mengumpulkan data di VPS (cek `check_stage0_health.py`); belum ada tahap
-yang **lulus**. Alat tersedia ≠ tahap lulus ≠ trading diaktifkan.
+di `docs/ROADMAP.md`; rencana kerja dan status paket di Lampiran A R0/R5; status operasional di `docs/PROJECT_STATUS.md`). Tahap 0 **PASS 9/9** (3 Desember 2026); observer tetap berjalan. Tahap 1 PASS teknis 4/4 ([bukti](docs/research/STAGE1_ACCEPTANCE_20261203.md)), pengesahan formal menunggu review/Owner; baca ROADMAP dan PROJECT_STATUS sebelum bekerja. Alat tersedia ≠ tahap lulus ≠ trading diaktifkan.
 
 Sistem riset trading MT5 berbasis Python (bahasa dokumen utama: Indonesia).
 **Kemampuan eksekusi universal (keputusan Owner U1–U5, 13 Nov 2026)**: executor DEMO/REAL/CONTEST ada di kode (`engines/demo_execution.py` `UniversalExecutionBoundary`, `engines/account_authorization.py`, `demo/universal_forward.py`, rincian `docs/MT5_UNIVERSAL_EXECUTION.md`), tetapi **tanpa otorisasi akun + hash strategi dari Owner tidak ada order**; default `execution_authorizations: []` dan `--audit-only`. P0 (race Python `order_send`) terbuka: REAL tidak diotorisasi sebelum EA MQL5 executor terbukti. Observer Stage 0 tetap terikat login/server yang dideklarasikan. Mode DEMO forward dan

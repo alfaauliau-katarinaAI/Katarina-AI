@@ -1,5 +1,7 @@
 # Roadmap Katarina AI — berbasis bukti
 
+> **Milestone 3 Desember 2026:** Tahap 0 resmi PASS 9/9 pada 07:30 WIB, 10 hari bursa dan 98,0658% sukses. [Bukti](maintenance/STAGE0_COMPLETION_20261203.md). Status historis sebelum tanggal ini tidak berlaku sebagai verdict terkini. Tahap 1 dan promosi tetap memerlukan validasi independen; tidak ada perubahan aturan tetap.
+
 Ditetapkan Owner (pemilik proyek) pada **22 Oktober 2026**; disempurnakan hari yang sama setelah review PM
 (dua aliran data, paralel vs berurutan, celah holdout dan PENDING, profil DEMO vs Stage 38) dan dirapikan
 23, 29, dan 30 Oktober 2026. Dokumen ini menjadi dasar pengembangan Katarina berikutnya.
@@ -37,6 +39,19 @@ dan melaporkan hasil, risiko teknis, dan bukti; keberatan teknis disampaikan di 
 
 **Antrean kerja (urut; ditetapkan ChatGPT, diperbarui setiap merge)**
 
+**Prioritas pengembangan lanjutan — keputusan Owner 2 Desember 2026.** Paket berikut merupakan satu jalur pengembangan setelah Tahap 0 resmi `PASS`; bukan perubahan prioritas observer maupun izin implementasi saat ini. Urutan internal adalah utama, tinggi, lalu pendukung. Jalur riset yang sudah diizinkan pada 12 November tetap berlaku tanpa perubahan.
+
+| Komponen | Prioritas | Target dan bukti kelulusan |
+|---|---|---|
+| Katarina Time Machine | Utama | Simulasi hingga 10.000 skenario menggunakan tick historis broker yang memenuhi aturan data; evaluasi BUY dan SELL, probabilitas TP/SL dengan spread, slippage dan volatilitas. Catat prediksi sebelum hasil diketahui dan ukur kalibrasi serta akurasi terhadap hasil berikutnya pada data evaluasi yang sah, tanpa look-ahead atau tuning pada holdout. |
+| Scanner | Tinggi | Peringkat peluang berdasarkan kualitas bukti, konteks dan hasil estimasi Time Machine; keluaran yang dapat diaudit, termasuk alasan tidak memilih peluang. |
+| Entry/Exit | Tinggi | Evaluasi alternatif entry, SL dan TP berdasarkan hasil simulasi dan biaya transaksi; buktikan hasil di luar sampel menurut protokol validasi yang berlaku. |
+| Risk | Tinggi | Validasi ulang risiko setiap keputusan melalui Risk Governor independen; tolak keputusan yang melanggar batas atau tidak mempunyai bukti yang memadai. |
+| Alerts | Pendukung | Deteksi perubahan kondisi pasar atau risiko dan kirim pemberitahuan yang dapat ditelusuri; alert bukan perintah eksekusi. |
+
+**Status paket:** Tahap 0 PASS; siap untuk persiapan riset sesuai prasyarat masing-masing, belum ada promosi atau izin trading. Yura mengoordinasikan spesifikasi dan review, Claude melaksanakan setelah prasyarat dan izin yang berlaku terpenuhi. Tidak mengubah sistem berjalan, kode trading, konfigurasi promosi, observer, atau kewenangan DEMO/LIVE. Parameter strategi privat, kredensial dan tick broker tidak dipublikasikan.
+
+
 **Audit kelemahan dan pembaruan 30 Okt 2026:** [Laporan Claude — kelemahan dan tugas perbaikan](maintenance/KATARINA_WEAKNESSES_CLAUDE_REVIEW_20261030.md) mencatat prioritas K-01 s.d. K-10 serta status code/CI/VPS; status real-time di [PROJECT_STATUS](PROJECT_STATUS.md).
 
 **Urgensi disepakati Owner, 30 Oktober 2026:** stabilkan bukti observasi 10 hari bursa dan validasi jam broker **lebih dulu**. Penyelesaian kode, merge, deployment, serta kelulusan hari bursa **empat status terpisah**. Detail diagnosis/hasil perbaikan ada di [REPAIR_HISTORY](REPAIR_HISTORY.md), status mesin sesaat di [PROJECT_STATUS](PROJECT_STATUS.md). Google Jules hanya menulis kode GitHub; tidak mengoperasikan VPS.
@@ -45,26 +60,26 @@ dan melaporkan hasil, risiko teknis, dan bukti; keberatan teknis disampaikan di 
 
 | # | Paket / alur | Prioritas dan keluaran yang harus terbukti | Pelaksana dan status |
 |---|---|---|---|
-| 0 | **Tahap 0 — observasi 10 hari bursa** | Jaga satu observer resmi read-only; audit per hari/simbol sejak 3 Nov 15:18:14 UTC (deploy WP13, keputusan D8; cutoff WP12 28 Okt 16:57 UTC tetap tersimpan); jeda harian dikecualikan 17:00 New York −15/+30 (D8, 5–10 Nov) lalu −15/+60 (D9, mulai 11 Nov 00:00 UTC), target streak 10 hari, sukses siklus ≥98%, rekonsiliasi tick/snapshot, cakupan dan gap, restart otomatis dan **0 order**. Jangan menghitung backfill sebagai forward atau mengklaim lulus sebelum bukti. | **P0 / berjalan** — Yura pantau, Claude verifikasi bukti VPS; **belum lulus** |
-| 0a (paralel) | **Agentic Research-Only — uji dan kesiapan teknis** | Lanjutkan review independen/CI [PR #306](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/306), pembatas CPU/RAM/disk, checkpoint/recovery, data riset sah dan tes end-to-end terisolasi; jalankan penelitian hanya sesuai gerbang kewenangan yang berlaku. Verifikasi observer tak terganggu dan orders = 0. **Bukan** izin promosi/DEMO/LIVE. | **P0 / berjalan paralel dengan Stage 0** — Claude implementasi dan bukti, Yura review; tidak perlu menunggu hitungan 10 hari untuk pekerjaan kode dan uji terisolasi |
-| 1 | **WP13 — jam broker MT5 dan `--since`** | [PR #233](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/233): jam live = NTP host tepercaya + ≥ 3 tick bergerak (D6/D7), siklus gagal tercatat `FAILED` + alasan, `--since` untuk Tahap 0. Spesifikasi terbaru di R4 WP13. | **MERGED #233 / NOT DEPLOYED** — kode NTP, tick, dan `--since` pada GitHub; tidak menyatakan Stage0 lulus |
+| 0 | **Tahap 0 — observasi 10 hari bursa** | Jaga satu observer resmi read-only; audit per hari/simbol sejak 3 Nov 15:18:14 UTC (deploy WP13, keputusan D8; cutoff WP12 28 Okt 16:57 UTC tetap tersimpan); jeda harian dikecualikan 17:00 New York −15/+30 (D8, 5–10 Nov) lalu −15/+60 (D9, mulai 11 Nov 00:00 UTC), target streak 10 hari, sukses siklus ≥98%, rekonsiliasi tick/snapshot, cakupan dan gap, restart otomatis dan **0 order**. Jangan menghitung backfill sebagai forward atau mengklaim lulus sebelum bukti. | **PASS 9/9 — 3 Desember 2026** — [bukti resmi](maintenance/STAGE0_COMPLETION_20261203.md); observer tetap berjalan |
+| 0a (paralel) | **Agentic Research-Only — uji dan kesiapan teknis** | Lanjutkan review independen/CI [PR #306](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/306), pembatas CPU/RAM/disk, checkpoint/recovery, data riset sah dan tes end-to-end terisolasi; jalankan penelitian hanya sesuai gerbang kewenangan yang berlaku. Verifikasi observer tak terganggu dan orders = 0. **Bukan** izin promosi/DEMO/LIVE. | **Persiapan riset terisolasi** — Tahap 0 PASS; review dan pembuktian teknis tetap wajib |
+| 1 | **WP13 — jam broker MT5 dan `--since`** | [PR #233](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/233): jam live = NTP host tepercaya + ≥ 3 tick bergerak (D6/D7), siklus gagal tercatat `FAILED` + alasan, `--since` untuk Tahap 0. Spesifikasi terbaru di R4 WP13. | **MERGED + DEPLOYED 3 Nov** — lihat R5; Stage 0 PASS 3 Desember 2026 |
 | 1b | **WP15 — rollover Tahap 0 ikut 17:00 New York** | Jendela pengecualian rollover di statistik Tahap 0 mengikuti 17:00 `America/New_York` (DST AS berakhir 1 Nov 2026), tanpa mengubah ledger, arsip tick, atau penilaian sebelum tanggal berlaku. | **AKTIF** — D8 −15/+30 sejak 5 Nov 00:00 UTC (#288), D9 −15/+60 sejak 11 Nov 00:00 UTC; prospektif, data lama tidak diubah |
 | 2 | **WP8c — asal waktu bar historis** | Bukti UTC bar memakai rilis NFP yang terverifikasi dan tes deterministik; jangan ekspor data development tanpa bukti jam atau sentuh holdout. | **KODE MERGED #230** — kalender BLS 33 rilis di integrasi riset #265; bukti UTC bar broker M5 belum ada |
 | 3 | **WP10b — swap & sensitivitas biaya** | CostModel swap BUY/SELL, rollover New York/DST dan sensitivitas 1,5×/2×; perbaikan baseline random-side; tidak mengubah gate promosi. | **P1 / kode MERGED [PR #225](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/225)** — CI Body/Linux/Windows PASS; belum validasi broker/VPS atau strategi |
 | 4 | **Tata kelola PR** | Aturan `main`: ≥ 1 approval independen, CI Body/Ubuntu/Windows wajib, approval usang gugur saat HEAD berubah, tanpa force-push. | **Disetujui Owner (D7-M14), belum aktif** — butuh admin repo; #216/#218 merged 30 Okt |
 | 5 | **WP6 — pemulihan setelah reboot** | Verifikasi scheduled task observer yang kini hanya saat login; uji recovery dengan risiko observasi minimal. Penambahan 5→7 simbol tetap **menunggu WP13 + bukti jam 21:00–22:00 UTC**, tidak boleh mendahului kelulusan data. | **P1 / belum terverifikasi** — Claude |
 | 6 | **WP10a** | Profil spread broker deskriptif dari tick forward terverifikasi, bukan penyetelan strategi. | **Selesai (merge #231, 30 Okt)**; belum dijalankan di VPS |
-| 7 | **WP4** | Jurnal kandidat riset + replay sinyal teknis tanpa mengubah keputusan aktif. | **RESEARCH INTEGRATED Draft #265** (`cd3b576d`), CI 3/3 PASS; sumber #263/#261 disupersede, belum merge main |
-| 8 | **WP14** | Auditor data baca-saja dengan keluaran PASS/BLOCKED/NO_DATA yang bersumber. | **RESEARCH INTEGRATED Draft #265** — fail-closed PASS+NO_DATA, Windows SQLite dan tick hash diperbaiki; PR #259 terbaru tidak aman, ditutup |
-| 9 | **WP8d — CLI sampel bukti jam bar** | Alat yang mengubah kalender rilis resmi + bar M5 broker di sekitar rilis menjadi laporan bukti WP8c (`bars_sha256` per sampel); fail-closed bila konsensus kurang. | **MERGED #248** — CLI riset tersedia, kalender resmi di Draft #265; bukti shift historis broker masih BLOCKED |
+| 7 | **WP4** | Jurnal kandidat riset + replay sinyal teknis tanpa mengubah keputusan aktif. | **MERGED + DEPLOYED 3 Nov** — lihat R5; kandidat tercatat, tanpa order |
+| 8 | **WP14** | Auditor data baca-saja dengan keluaran PASS/BLOCKED/NO_DATA yang bersumber. | **MERGED 3 Nov** — lihat R5; fail-closed PASS+NO_DATA, Windows SQLite dan tick hash diperbaiki; #259 ditutup |
+| 9 | **WP8d — CLI sampel bukti jam bar** | Alat yang mengubah kalender rilis resmi + bar M5 broker di sekitar rilis menjadi laporan bukti WP8c (`bars_sha256` per sampel); fail-closed bila konsensus kurang. | **MERGED #248** — CLI riset dan kalender resmi #265 tersedia; bukti shift historis broker masih BLOCKED |
 | 10 | **WP16 — OAuth gateway tanpa paparan profil** | `/oauth/status` tidak lagi mengembalikan profil MQL5; bind default `127.0.0.1`; tes statis. | **MERGED #247 / NOT DEPLOYED** — keamanan OAuth kode sudah merged, runtime deployment belum diperiksa |
-| – | **WP8b, WP9c, WP9d, WP5** | Setup, syarat bukti, entry, dan perankingan; hanya setelah prasyarat R0 terpenuhi. | **WP8b CODE+CI PASS di Draft #265** (SELL BID/ASK, midpoint, biaya via #266); WP9c/WP9d/WP5 tetap menunggu gate |
+| – | **WP8b, WP9c, WP9d, WP5** | Setup, syarat bukti, entry, dan perankingan; hanya setelah prasyarat R0 terpenuhi. | **WP8b MERGED / BACKTEST BLOCKED** — lihat R5 dan #255; WP9c/WP9d/WP5 tetap menunggu gate |
 
-**Handoff batch (31 Okt):** WP10b #225, WP8c #230, WP10a #231 merged. Closeout WP13 #233, WP15 #244, WP8d #248 dan WP16 #247 dikoordinasikan Manager/Claude melalui [Issue #249](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/249). CI Auto-Fixer Jules OFF; jangan resume writer lama atau membuat PR duplikat. Status pause dua task belum persisten dicatat di #249. WP4/WP14 menunggu prasyarat dan penugasan baru; tidak otomatis dimulai. Semua merge tetap menunggu approval independen sah dan CI final. Tanpa deploy VPS atau trading.
+**Riwayat handoff batch (31 Okt; bukan antrean aktif):** WP10b #225, WP8c #230, WP10a #231 merged. Closeout WP13 #233, WP15 #244, WP8d #248 dan WP16 #247 dikoordinasikan Manager/Claude melalui [Issue #249](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/249). CI Auto-Fixer Jules OFF; jangan resume writer lama atau membuat PR duplikat. Status pause dua task belum persisten dicatat di #249. WP4/WP14 menunggu prasyarat dan penugasan baru; tidak otomatis dimulai. Semua merge tetap menunggu approval independen sah dan CI final. Tanpa deploy VPS atau trading.
 
 
 
-**Checkpoint integrasi riset 2 Nov 2026 (bukan keputusan Owner baru):** Draft [#265](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/265) head `cd3b576d42aeb98dd8cdadbbac849cc8b568ef44` telah menerima perbaikan Claude #266 (WP14 hash/path fail-closed, WP8b ASK/timeout/midpoint biaya, WP4 observer isolation) dan CI Body/Ubuntu/Windows [41480635219](https://github.com/alfaauliau-katarinaAI/Katarina-AI/actions/runs/41480635219) sukses. Source PR #257/#259/#263/#264 ditutup sebagai digantikan, **tidak di-merge ke main**. Review manusia/Owner belum approve; VPS aktif `64497b5`, Stage0 belum PASS, LIVE OFF, 0 order. **P0 berikutnya:** dokumen bersih dan bukti M5 broker/UTC/sha256 sebelum backtest metode nyata ([Issue #255](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/255)); jangan memakai data tick observer setelah dev-cutoff 13 Okt 2026. Uji penyiapan terminal riset terisolasi tetap membutuhkan izin Owner tersendiri.
+**Riwayat checkpoint integrasi riset 2 Nov 2026 (bukan status aktif):** Draft [#265](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/265) head `cd3b576d42aeb98dd8cdadbbac849cc8b568ef44` telah menerima perbaikan Claude #266 (WP14 hash/path fail-closed, WP8b ASK/timeout/midpoint biaya, WP4 observer isolation) dan CI Body/Ubuntu/Windows [41480635219](https://github.com/alfaauliau-katarinaAI/Katarina-AI/actions/runs/41480635219) sukses. Source PR #257/#259/#263/#264 ditutup sebagai digantikan, **tidak di-merge ke main**. Review manusia/Owner belum approve; VPS aktif `64497b5`, Stage0 belum PASS, LIVE OFF, 0 order. **P0 berikutnya:** dokumen bersih dan bukti M5 broker/UTC/sha256 sebelum backtest metode nyata ([Issue #255](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/255)); jangan memakai data tick observer setelah dev-cutoff 13 Okt 2026. Uji penyiapan terminal riset terisolasi tetap membutuhkan izin Owner tersendiri.
 
 **Akses**
 
@@ -99,8 +114,8 @@ Lampiran A — [Rencana kerja perbaikan](#lampiran-a--rencana-kerja-perbaikan-un
 
 | Tahap | Alat yang sudah ada di `main` | Kelulusan resmi menurut roadmap |
 |---|---|---|
-| 0 — Observer & data | Ledger siklus, tick broker harian, uji putus-sambung, `check_stage0_health.py`, simbol inti `--universe` (WP1) | Belum lulus (pengumpulan data berjalan) |
-| 1 — Validasi ilmiah | `research/validation.py`, `validate_strategy.py`, [protokol](research/VALIDATION_PROTOCOL.md) | Belum lulus |
+| 0 — Observer & data | Ledger siklus, tick broker harian, uji putus-sambung, `check_stage0_health.py`, simbol inti `--universe` (WP1) | PASS 9/9 — 3 Desember 2026; [bukti](maintenance/STAGE0_COMPLETION_20261203.md) |
+| 1 — Validasi ilmiah | `research/validation.py`, `validate_strategy.py`, [protokol](research/VALIDATION_PROTOCOL.md) | PASS teknis 4/4; [bukti acceptance](research/STAGE1_ACCEPTANCE_20261203.md); pengesahan formal menunggu review/Owner |
 | 2 — Market intelligence | `research/market_intelligence.py` (`market-filter`), `research/context_export.py`, `research/blocker_ladder.py` (WP9a, diagnosis WAIT) | Belum lulus |
 | 3 — Risk & execution | `research/demo_readiness.py` (`DemoRiskOverlay`), `check_demo_readiness.py` | Belum lulus |
 | 4 — Adaptive strategy | Modul riset/adaptasi lama di `intelligence/`: `perception/adaptive_regime.py`, `lab/adaptive_strategy_library.py`, `lab/adaptive_walkforward.py`, `lab/autonomous_strategy_discovery.py` | Pembuktian resmi **belum dimulai** (butuh Tahap 0–3 dan kandidat terdaftar) |
@@ -237,7 +252,7 @@ setiap siklus dengan XAUUSD pertama; simbol inti yang tidak tersedia menjadi WAI
 Diagnostik berita per sumber dan per siklus ada di tabel `observer_news` (WP3); keputusan mode alternatif di `decision_shadow` (WP9b).
 Statistik siklus memakai jendela Senin 00:00 – Jumat 20:00 UTC. Rollover yang dikecualikan adalah 20:45–21:15 UTC sampai
 4 Nov 2026, lalu mulai **5 Nov 2026 00:00 UTC** rollover DST-aware 17:00 New York −15/+30 menit (WP15,
-`ROLLOVER_RULE_EFFECTIVE_UTC`; musim dingin 21:45–22:30 UTC). Status tahap: **belum lulus**. Keputusan Owner D8 (4 Nov 2026):
+`ROLLOVER_RULE_EFFECTIVE_UTC`; musim dingin 21:45–22:30 UTC). Status tahap: **PASS 9/9 (3 Desember 2026)**. Keputusan Owner D8 (4 Nov 2026):
 hitungan 10 hari **dimulai ulang** saat WP13 dideploy (**3 Nov 2026 15:18:14 UTC**, `STAGE0_COUNT_SINCE_UTC`;
 `check_stage0_health.py --since official`). Data sejak 28 Okt 16:57 UTC (cutoff WP12) tetap disimpan dan bisa dilaporkan dengan `--since` eksplisit.
 
@@ -405,7 +420,7 @@ Antrean kerja, gerbang promosi, LIVE OFF, Risk Governor dan batas 35% tidak beru
 | P2 keunggulan setelah biaya | Alat Tahap 1: registry berantai hash, pembanding, bootstrap, `HoldoutVault` | Belum ada satu strategi pun yang lulus | WP10b (biaya), WP8b (setup) — sudah di roadmap |
 | P3 tugas jangka panjang | Modul lama `lab/continuous_research_lab.py`, `lab/autonomous_research.py` | Checkpoint, anggaran, pemulihan belum diuji | Paket baru **setelah** Tahap 1 lulus untuk satu strategi |
 | P4 bukti virtual vs eksekusi | Tangga kewenangan memisahkan paper/DEMO; `decision_shadow`; `demo_readiness.py` | Belum ada fill DEMO | Tidak ada paket baru; ikuti Tahap 3 |
-| P5 kesiapan operasional | Kriteria Tahap 0–3, WP6 butir 4 (restart), bagian "Sebelum akun riil" | Restart VPS tanpa login; Tahap 0–3 belum lulus | WP6 butir 4 (Claude) |
+| P5 kesiapan operasional | Kriteria Tahap 0–3, WP6 butir 4 (restart), bagian "Sebelum akun riil" | Restart VPS tanpa login; Tahap 0 PASS 3 Des 2026, Tahap 1 menunggu pengesahan formal, Tahap 2–3 belum lulus | WP6 butir 4 (Claude) |
 
 **Jawaban pertanyaan 3:** ya. Auditor data baca-saja boleh disiapkan setelah WP13 dan WP8c tanpa menunggu Tahap 1,
 karena hanya membaca data dan tidak memilih atau menyetel strategi.
@@ -472,17 +487,17 @@ Selesai (rincian di R5 dan riwayat Git): WP1, WP2, WP3, WP8a, WP9a, WP9b, WP11, 
 
 | Fase | Paket | Oleh | Prasyarat | Ukuran perkiraan | Status (rinci di R5) |
 |---|---|---|---|---|---|
-| 1 (prioritas) | WP13 — jam live NTP + tick bergerak, `--since` | Manager/Claude | — | PR #233 | Dalam review; CI PASS, approval independen pending |
-| 1 (paralel) | WP15 — rollover Tahap 0 ikut 17:00 New York | Manager, review Claude | — | PR #244 | Revisi nonretroaktif; CI final/review pending |
-| 2 | WP8d — CLI sampel bukti jam bar | Manager, review Claude | WP8c (selesai) | PR #248 | Revisi mapping `.vx`; CI final/review pending |
-| 2 (paralel) | WP16 — OAuth gateway tanpa paparan profil | Manager/Claude | — | PR #247 | Dalam review; CI PASS, approval independen pending |
-| 3 | WP4 — jurnal kandidat + replay sinyal | Pelaksana | WP9b (selesai) | ±6 berkas, ±450 baris | Siap |
-| 3b | WP14 — auditor data baca-saja | Pelaksana | WP13 + WP8c | ±4 berkas, ±350 baris | — |
+| 1 (prioritas) | WP13 — jam live NTP + tick bergerak, `--since` | Manager/Claude | — | PR #233 | MERGED + DEPLOYED; lihat R5 |
+| 1 (paralel) | WP15 — rollover Tahap 0 ikut 17:00 New York | Manager, review Claude | — | PR #244 | MERGED; D8/D9 aktif prospektif; lihat R5 |
+| 2 | WP8d — CLI sampel bukti jam bar | Manager, review Claude | WP8c (selesai) | PR #248 | MERGED; bukti clock historis BLOCKED #255 |
+| 2 (paralel) | WP16 — OAuth gateway tanpa paparan profil | Manager/Claude | — | PR #247 | MERGED; deployment belum terverifikasi |
+| 3 | WP4 — jurnal kandidat + replay sinyal | Pelaksana | WP9b (selesai) | ±6 berkas, ±450 baris | MERGED + DEPLOYED |
+| 3b | WP14 — auditor data baca-saja | Pelaksana | WP13 + WP8c | ±4 berkas, ±350 baris | MERGED |
 | terus | WP6 — 5 → 7 simbol di VPS | Claude | WP13 + pemantauan 21:00–22:00 UTC | — | Berjalan (5 simbol) |
 | terus | Laporan WP9a di VPS; usul `measured_inputs` ke Owner | Claude + Owner | ≥ 3 hari bursa `decision_shadow` | — | Mengumpulkan data |
-| 4 | Isi kalender NFP, buktikan jam bar, ekspor dataset pengembangan (pasar tutup) | Claude | WP8c | — | — |
+| 4 | Isi kalender NFP, buktikan jam bar, ekspor dataset pengembangan (pasar tutup) | Claude | WP8c | — | Kalender tersedia; bar nyata BLOCKED #255 |
 | 4 (paralel) | Jalankan profil spread di VPS | Claude | WP10a | — | — |
-| 5 | WP8b — setup BUY/SELL, simulasi, perbandingan | Pelaksana | WP8c + dataset diekspor (sebaiknya setelah WP10b) | ±8 berkas, ±600 baris | — |
+| 5 | WP8b — setup BUY/SELL, simulasi, perbandingan | Pelaksana | WP8c + dataset diekspor (sebaiknya setelah WP10b) | ±8 berkas, ±600 baris | Kode MERGED; backtest BLOCKED #255 |
 | 5b | WP9c — syarat bukti proporsional (berkas terkunci) | Pelaksana → Claude + Owner | WP9b + ≥ 3 hari bursa `decision_shadow` | ±3 berkas, ±250 baris | — |
 | 6 | WP9d — detektor entry + counterfactual kelas C | Claude menulis paket | WP4 + WP8b | — | — |
 | 7 | Daftarkan hipotesis nyata + laporan perbandingan setup | Claude, disetujui Owner | WP8b + dataset | — | — |
@@ -935,13 +950,13 @@ Menunggu Owner · Dikerjakan Claude.
 
 | Paket | Status | PR | Catatan review Claude |
 |---|---|---|---|
-| WP13 | **MERGED + DEPLOYED 3 Nov** (`fd6cff16`) | #233, #275 | Jam live terverifikasi di VPS (RH-011); Stage0 belum lulus |
-| WP8c | **CODE DONE (merge)** — 30 Okt 2026, review Claude | #230 | 24 bar sekitar wajib; segmen VERIFIED hanya dengan sampel di dalamnya (tanpa ±200 hari); sampel wajib di kalender + `bars_sha256`; adapter menghitung ulang timeline/hash. Sisa: isi `us_release_calendar.csv` dari sumber resmi BLS dan buat laporan sampel dari bar nyata (belum ada alat CLI) |
+| WP13 | **MERGED + DEPLOYED 3 Nov** (`fd6cff16`) | #233, #275 | Jam live terverifikasi di VPS (RH-011); Stage 0 PASS 3 Desember 2026 |
+| WP8c | **CODE DONE (merge)** — 30 Okt 2026, review Claude | #230 | 24 bar sekitar wajib; segmen VERIFIED hanya dengan sampel di dalamnya (tanpa ±200 hari); sampel wajib di kalender + `bars_sha256`; adapter menghitung ulang timeline/hash. Kalender BLS dan CLI WP8d tersedia; bukti sampel bar nyata masih BLOCKED #255 |
 | WP10b | **Selesai (merge)** — 30 Okt 2026 | #225 | Squash `8cc3d677`; Body/Linux/Windows PASS; hanya alat riset, tidak mengesahkan hasil strategi/VPS |
 | WP10a | **Selesai (merge)** — 30 Okt 2026, review Claude | #231 | Perbaikan review: parser ketat 4 kolom (baris rusak → `TICK_FILE_MALFORMED`, tidak dilewati), hari tanpa `server_shift_hours` (sebelum WP12) dikecualikan dan dilaporkan, quote terakhir per menit menurut timestamp, SQLite URI aman + `query_only`. Uji 2 juta tick < 50 MB lulus. Belum dijalankan di VPS |
 | WP4 | **MERGED + DEPLOYED 3 Nov** | #265 (source #263/#261) | Ledger kandidat tercatat di VPS, 0 order |
 | WP14 | **MERGED** 3 Nov | #265 (#266) | Auditor fail-closed; path tick relatif state-dir. K-04 `clock_shift_stable` DST 1 jam (#276) |
-| WP15 | MERGED 31 Okt / effective None | #244 | Nonretroaktif; aktivitas produksi memerlukan izin lain |
+| WP15 | MERGED; D8/D9 aktif prospektif | #244, #288 | D8 sejak 5 Nov, D9 sejak 11 Nov; tidak mengubah ledger historis |
 | WP8d | MERGED 31 Okt; BROKER CLOCK BLOCKED | #248 / #255 | Kalender BLS sudah terintegrasi, belum ada M5 pre-cutoff terverifikasi |
 | WP16 | MERGED 31 Okt / NOT DEPLOYED | #247 | Profil tidak disebarkan oleh kode; pemeriksaan runtime terpisah |
 | WP6 | Berjalan 5 simbol; **startup pasca-reboot belum terbukti** | – | 7 simbol setelah WP13 dan pemantauan 21:00–22:00 UTC. Jalan mundur: ganti nama `C:\Katarina\private\observer_universe.json` |
