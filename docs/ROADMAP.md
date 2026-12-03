@@ -1,6 +1,6 @@
 # Roadmap Katarina AI — berbasis bukti
 
-> **Milestone 3 Desember 2026:** Tahap 0 resmi PASS 9/9 pada 07:30 WIB, 10 hari bursa dan 98,0658% sukses. [Bukti](maintenance/STAGE0_COMPLETION_20261203.md). Status historis sebelum tanggal ini tidak berlaku sebagai verdict terkini. Tahap 1 dan promosi tetap memerlukan validasi independen; tidak ada perubahan aturan tetap.
+> **Milestone 3 Desember 2026:** Tahap 0 resmi PASS 9/9 pada 07:30 WIB, 10 hari bursa dan 98,0658% sukses. [Bukti](maintenance/STAGE0_COMPLETION_20261203.md). Status historis sebelum tanggal ini tidak berlaku sebagai verdict terkini. Tahap 1 resmi PASS 4/4 setelah review teknis Claude, persetujuan Owner khusus #318 dan CI main lulus; promosi tetap memerlukan validasi tersendiri. Tidak ada perubahan aturan tetap.
 
 Ditetapkan Owner (pemilik proyek) pada **22 Oktober 2026**; disempurnakan hari yang sama setelah review PM
 (dua aliran data, paralel vs berurutan, celah holdout dan PENDING, profil DEMO vs Stage 38) dan dirapikan
@@ -115,7 +115,7 @@ Lampiran A — [Rencana kerja perbaikan](#lampiran-a--rencana-kerja-perbaikan-un
 | Tahap | Alat yang sudah ada di `main` | Kelulusan resmi menurut roadmap |
 |---|---|---|
 | 0 — Observer & data | Ledger siklus, tick broker harian, uji putus-sambung, `check_stage0_health.py`, simbol inti `--universe` (WP1) | PASS 9/9 — 3 Desember 2026; [bukti](maintenance/STAGE0_COMPLETION_20261203.md) |
-| 1 — Validasi ilmiah | `research/validation.py`, `validate_strategy.py`, [protokol](research/VALIDATION_PROTOCOL.md) | PASS teknis 4/4; [bukti acceptance](research/STAGE1_ACCEPTANCE_20261203.md); pengesahan formal menunggu review/Owner |
+| 1 — Validasi ilmiah | `research/validation.py`, `validate_strategy.py`, [protokol](research/VALIDATION_PROTOCOL.md) | PASS 4/4 — 3 Desember 2026; [bukti acceptance dan pengesahan](research/STAGE1_ACCEPTANCE_20261203.md) |
 | 2 — Market intelligence | `research/market_intelligence.py` (`market-filter`), `research/context_export.py`, `research/blocker_ladder.py` (WP9a, diagnosis WAIT) | Belum lulus |
 | 3 — Risk & execution | `research/demo_readiness.py` (`DemoRiskOverlay`), `check_demo_readiness.py` | Belum lulus |
 | 4 — Adaptive strategy | Modul riset/adaptasi lama di `intelligence/`: `perception/adaptive_regime.py`, `lab/adaptive_strategy_library.py`, `lab/adaptive_walkforward.py`, `lab/autonomous_strategy_discovery.py` | Pembuktian resmi **belum dimulai** (butuh Tahap 0–3 dan kandidat terdaftar) |
@@ -420,7 +420,7 @@ Antrean kerja, gerbang promosi, LIVE OFF, Risk Governor dan batas 35% tidak beru
 | P2 keunggulan setelah biaya | Alat Tahap 1: registry berantai hash, pembanding, bootstrap, `HoldoutVault` | Belum ada satu strategi pun yang lulus | WP10b (biaya), WP8b (setup) — sudah di roadmap |
 | P3 tugas jangka panjang | Modul lama `lab/continuous_research_lab.py`, `lab/autonomous_research.py` | Checkpoint, anggaran, pemulihan belum diuji | Paket baru **setelah** Tahap 1 lulus untuk satu strategi |
 | P4 bukti virtual vs eksekusi | Tangga kewenangan memisahkan paper/DEMO; `decision_shadow`; `demo_readiness.py` | Belum ada fill DEMO | Tidak ada paket baru; ikuti Tahap 3 |
-| P5 kesiapan operasional | Kriteria Tahap 0–3, WP6 butir 4 (restart), bagian "Sebelum akun riil" | Restart VPS tanpa login; Tahap 0 PASS 3 Des 2026, Tahap 1 menunggu pengesahan formal, Tahap 2–3 belum lulus | WP6 butir 4 (Claude) |
+| P5 kesiapan operasional | Kriteria Tahap 0–3, WP6 butir 4 (restart), bagian "Sebelum akun riil" | Restart VPS tanpa login; Tahap 0 PASS 3 Des 2026, Tahap 1 PASS 4/4 (alat validasi), Tahap 2–3 belum lulus | WP6 butir 4 (Claude) |
 
 **Jawaban pertanyaan 3:** ya. Auditor data baca-saja boleh disiapkan setelah WP13 dan WP8c tanpa menunggu Tahap 1,
 karena hanya membaca data dan tidak memilih atau menyetel strategi.

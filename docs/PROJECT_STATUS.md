@@ -1,6 +1,6 @@
 # Status Katarina AI — snapshot operasional
 
-**Diperiksa:** 3 Desember 2026, 08:52 WIB (Yura, audit read-only). Status ini menggantikan snapshot Oktober/November; sejarah tetap tersedia di Git dan [REPAIR_HISTORY](REPAIR_HISTORY.md). Prioritas dan acceptance hanya di [ROADMAP](ROADMAP.md); keputusan yang belum final di [MEETING](ROADMAP_DISCUSSION.md).
+**Snapshot VPS:** 3 Desember 2026, 08:52 WIB (audit read-only). **Status repository:** diperbarui setelah CI main #318 PASS, 3 Desember 2026. Status ini menggantikan snapshot Oktober/November; sejarah tetap tersedia di Git dan [REPAIR_HISTORY](REPAIR_HISTORY.md). Prioritas dan acceptance hanya di [ROADMAP](ROADMAP.md); keputusan yang belum final di [MEETING](ROADMAP_DISCUSSION.md).
 
 ## Ringkasan terverifikasi
 
@@ -11,16 +11,16 @@
 | Observer VPS | Scheduled task Running, status WAITING, 19.094 siklus runtime, 12.737 sukses, 0 kegagalan beruntun, 0 order; heartbeat 08:51 WIB | Counter runtime bukan denominator resmi Tahap 0 |
 | Deployment kode VPS | `05459b68818fa8f9e6b8fc6be8166f4e4d733459`; worktree bersih | Tidak ada deploy atau restart pada audit ini; KAT-CG-05 tetap berlaku |
 | Kapasitas VPS | RAM total 2.096.604 KiB, tersedia 631.360 KiB pada 08:52 WIB | Riset berat harus terisolasi; pembatas resource dan bukti noninterference tetap diperlukan |
-| Tahap 1 | **PASS teknis 4/4**; 32/32 tes VPS dan fixture deterministik lulus 3 Des 15:36 WIB; [bukti](research/STAGE1_ACCEPTANCE_20261203.md) | Pengesahan formal/review belum selesai; bukti sintetis bukan profitabilitas |
+| Tahap 1 | **PASS resmi 4/4**; 32/32 tes VPS, reproduksi Claude, persetujuan Owner dan CI main lulus; [bukti](research/STAGE1_ACCEPTANCE_20261203.md) | Alat validasi lulus; bukti sintetis bukan profitabilitas |
 | Data historis broker | **DATA_BLOCKED** — jam bar historis independen dan M5 broker pre-cutoff belum terbukti | [#255](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/255); kedua DC menunjuk host produksi yang sama; jangan initialize terminal produksi untuk riset |
 | Akuisisi data eksternal | Draft [#313](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/313); perbaikan pemicu manual `c461013` CI PASS | Smoke sebelumnya HTTP 503, 33.761 tick, INCOMPLETE; Dukascopy bukan Valetax |
-| Dokumentasi | PR [#318](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/318) mengonsolidasi kelulusan dan prioritas #317 | Review independen dan CI exact HEAD sebelum merge |
+| Dokumentasi | PR [#318](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/318) MERGED `52a7217`; [CI main 47090432320](https://github.com/alfaauliau-katarinaAI/Katarina-AI/actions/runs/47090432320) PASS | Pengecualian approval akun berbeda hanya #318; branch #318 otomatis terhapus |
 | Risiko | Risk Governor independen; batas drawdown utama 35% sesuai aturan Owner | Batas bukan klaim aman untuk live; jangan longgarkan; profil demo dan gerbang promosi tetap terpisah |
 
 ## Pekerjaan belum selesai
 
-- Review dan merge dokumen terintegrasi #318, lalu cleanup branch yang benar-benar redundant sesuai guarded workflow.
-- Validasi formal Tahap 1 dan spesifikasi Time Machine/Scanner/Entry-Exit/Risk/Alerts mengikuti ROADMAP.
+- Guarded cleanup branch #317 yang redundan; isi prioritas telah terintegrasi dalam #318.
+- Validasi dataset historis broker #255, lalu spesifikasi Time Machine/Scanner/Entry-Exit/Risk/Alerts mengikuti ROADMAP.
 - #255: clock historis, sumber data broker terisolasi, cakupan dan hash dataset sebelum backtest. Usulan satu VPS tidak menghapus syarat isolasi atau mengizinkan MT5 kedua di host produksi.
 - WP6: bukti pemulihan otomatis pascareboot masih belum terverifikasi; status historis preflight NOT_READY (autologon) lihat [panduan](operations/WP6_OBSERVER_STARTUP.md) dan RH-014.
 - Jadwal sesi broker per simbol dan validitas tanggal efektif belum terbukti lengkap; lihat [D9 preview](maintenance/D9_SYMBOL_SESSION_PREVIEW_20261109.md).
@@ -29,7 +29,7 @@
 
 ## Blocker yang belum selesai
 
-**P0:** review independen dan CI pada HEAD final #318; verifikasi data broker #255. Stage 0 bukan lagi blocker.  
+**P0:** verifikasi data broker #255. Stage 0 dan Stage 1 alat validasi sudah PASS.
 **P1:** WP6 reboot, bukti sesi broker, verifikasi jalur akuisisi data #313.  
 **P2:** audit reason-code coverage dan retensi backup. Prioritas tunggal mengikuti ROADMAP, bukan daftar kedua di dokumen ini.
 
