@@ -23,7 +23,7 @@ class ClockTests(unittest.TestCase):
             price *= math.exp(rng.uniform(-.001, .001))
             self.rows.append([self.start + i * 300, price, price, price, price])
 
-    def inputs(self, raw_rows=None, ref_rows=None, minutes=5):
+    def inputs(self, raw_rows=None, ref_rows=None, minutes=5, offset=2):
         def write(path, source, symbol, clock, rows, start, step):
             meta = dict(source=source, symbol=symbol, clock=clock, minutes=step)
             data = json.dumps(dict(metadata=meta, bars=rows)).encode()
@@ -31,8 +31,8 @@ class ClockTests(unittest.TestCase):
             return Feed(**meta, start=start, end=start + 86400,
                         sha256=hashlib.sha256(data).hexdigest())
         raw = write(self.raw, "ValetaxIntl-Live2", "EURUSD.vx", "raw",
-                    [[t + 7200, *p] for t, *p in self.rows] if raw_rows is None else raw_rows,
-                    self.start + 7200, 5)
+                    [[t + offset * 3600, *p] for t, *p in self.rows] if raw_rows is None else raw_rows,
+                    self.start + offset * 3600, 5)
         ref = write(self.ref, "synthetic", "EURUSD", "UTC",
                     self.rows if ref_rows is None else ref_rows, self.start, minutes)
         plan = Plan(raw, ref, 50000, "unit-fixture", "pending")

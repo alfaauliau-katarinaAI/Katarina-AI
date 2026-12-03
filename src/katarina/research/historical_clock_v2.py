@@ -64,12 +64,15 @@ def _validate(plan: Plan, trusted_plan_sha256: str) -> None:
     require(type(plan.max_log_error_ppm) is int and 0 < plan.max_log_error_ppm <= 100000,
             "SCALE_POLICY")
     for feed in (b, r):
+        require(type(feed.minutes) is int, "TIMEFRAME")
         step = feed.minutes * 60
         require(all(type(t) is int and t >= 0 and t % step == 0 for t in (feed.start, feed.end))
                 and feed.start < feed.end, "WINDOW")
         margin = 12 * 3600 if feed is b else 0
         require(feed.end + margin < DEV_CUTOFF_UTC.timestamp(), "CUTOFF")
         require(bool(re.fullmatch("[0-9a-f]{64}", feed.sha256)), "SOURCE_DIGEST")
+
+    require(b.end - b.start <= 86400, "DAILY_SAMPLE_REQUIRED")
 
 
 def _unique(items: list) -> dict:
@@ -87,6 +90,7 @@ def _closes(path: Path, feed: Feed, limit_ppm: int, blob_oid: str = "") -> dict[
     packet = json.loads(data, object_pairs_hook=_unique)
     expected = {key: getattr(feed, key) for key in ("source", "symbol", "clock", "minutes")}
     require(isinstance(packet, dict) and packet.get("metadata") == expected, "SOURCE_SCOPE")
+    require(type(packet["metadata"]["minutes"]) is int, "SOURCE_SCOPE")
     rows = packet.get("bars")
     require(isinstance(rows, list) and bool(rows), "EMPTY_FEED")
     closes = {}
@@ -162,6 +166,7 @@ def diagnose(plan: Plan, trusted_plan_sha256: str, broker: Path, reference: Path
 
 
 def verify(report: dict, plan: Plan, trusted_plan_sha256: str, broker: Path, reference: Path) -> None:
+    """Verify against an independently selected plan for this exact sample."""
     expected = diagnose(plan, trusted_plan_sha256, broker, reference)
     require(canonical_json_bytes(report) == canonical_json_bytes(expected), "REPORT_MISMATCH")
     require(expected["body"]["diagnostic"] == "PASS", "DIAGNOSTIC_REJECTED")

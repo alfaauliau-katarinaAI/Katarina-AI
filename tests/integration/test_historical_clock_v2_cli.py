@@ -29,3 +29,17 @@ class OfflineClockIntegration(unittest.TestCase):
         failed = subprocess.run(command + ["--verify", str(report)], capture_output=True)
         self.assertNotEqual(failed.returncode, 0)
         self.assertIn(b"SOURCE_HASH", failed.stderr)
+
+    def test_three_dates_distinguish_eu_from_us_and_fixed(self):
+        from datetime import datetime, timezone
+
+        samples = []
+        for day, offset in [("2025-03-03", 2), ("2025-03-17", 2), ("2025-04-01", 3)]:
+            fixture = fixtures.ClockTests()
+            fixture.setUp()
+            self.addCleanup(fixture.doCleanups)
+            start = int(datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp())
+            fixture.rows = [[start + i * 300, *row[1:]] for i, row in enumerate(fixture.rows)]
+            fixture.start = start
+            samples.append(fixture.inputs(offset=offset))
+        self.assertEqual(matching_clock_rules(samples), {"EU": 2})
