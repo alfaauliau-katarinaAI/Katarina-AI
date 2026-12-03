@@ -121,3 +121,12 @@ referensi pemenang dan referensi pesaing). Semua ambang inklusif.
 Ambang ini merupakan kebijakan diagnostik konservatif sintetis yang belum
 dikalibrasi secara ekonomi. Satu veto cukup untuk menolak. Tidak ada
 pemilihan kandidat pengganti setelah veto. Formal gate tetap BLOCKED.
+
+Implementasi mempertahankan kelayakan semua kandidat setelah trim individual
+dan batas Pearson pemenang. Pengurutan skor trimmed individual V2.2 diganti
+oleh 26 duel dengan mask trim bersama. Alasan penolakan dan metrik sampai
+veto pertama tersedia di comparisons. Angka influence adalah ukuran
+konsentrasi, bukan probabilitas kesalahan. Data pasar tenang dengan banyak
+ties, sesi pendek, atau gerakan aktual yang terkonsentrasi bisa ditolak.
+Feed yang konsisten salah label atau diselaraskan secara artifisial di
+sebagian besar hari tetap memerlukan verifikasi lineage independen.

@@ -14,11 +14,15 @@ from katarina.engines.exposure import pearson
 from katarina.persistence.canonical import canonical_json_bytes
 from katarina.research.dev_dataset import DEV_CUTOFF_UTC
 
-METHOD_VERSION = "historical-clock-v2.2"
+METHOD_VERSION = "historical-clock-v2.3"
 OFFSETS = range(-12, 15)          # raw broker minus UTC, hours
 MIN_INFORMATIVE_PAIRS = 100       # pairs with a nonzero return on both feeds (F2)
 MIN_R, MIN_MARGIN = .95, .10      # original thresholds, unchanged
 TRIM_EXTREMES = 5                 # F1: frozen before testing; per feed, largest |return| removed
+# Preregistered in HISTORICAL_CLOCK_V2.md before the F8 trials.
+MIN_RANK, MIN_DIRECTION = .85, .80
+BLOCK_COUNT, MIN_BLOCK_PAIRS, MIN_BLOCK_R = 4, 20, .80
+INFLUENCE_FRACTION, MAX_INFLUENCE = .10, .65
 MAX_FEED_BYTES = 8 * 1024 * 1024  # F7
 # F7: reference must cover every candidate shift of the broker window (-14 h .. +12 h)
 # and may extend at most two further hours on each side.
@@ -170,6 +174,83 @@ def _fmt(value: float | None) -> str | None:
     return None if value is None else format(value, ".15g")
 
 
+def _midranks(values: list[float]) -> list[float]:
+    order = sorted(range(len(values)), key=values.__getitem__)
+    ranks = [0.0] * len(order)
+    start = 0
+    while start < len(order):
+        end = start + 1
+        while end < len(order) and values[order[start]] == values[order[end]]:
+            end += 1
+        for index in order[start:end]:
+            ranks[index] = (start + end - 1) / 2
+        start = end
+    return ranks
+
+
+def _influence(left: list[float], right: list[float]) -> float:
+    n = len(left)
+    x_mean, y_mean = sum(left) / n, sum(right) / n
+    weights = sorted((abs((x - x_mean) * (y - y_mean)) for x, y in zip(left, right)),
+                     reverse=True)
+    total = sum(weights)
+    return sum(weights[:math.ceil(n * INFLUENCE_FRACTION)]) / total if total else 1.0
+
+
+def _robust_duel(window: Feed, times: list[int], x: list[float], y: list[float],
+                 z: list[float]) -> tuple[str, dict]:
+    """x = raw; y and z are aligned winner/rival. Each comparison uses identical rows."""
+    indices = [i for i in range(len(times)) if x[i] and y[i] and z[i]]
+    n = len(indices)
+    evidence = {"informative_common": n}
+    if n < MIN_INFORMATIVE_PAIRS:
+        return "INSUFFICIENT_COMMON_SUPPORT", evidence
+    ts = [times[i] for i in indices]
+    x, y, z = ([series[i] for i in indices] for series in (x, y, z))
+    mine, rival = _score(x, y), _score(x, z)
+    evidence.update(r_common=_fmt(mine), r_common_rival=_fmt(rival))
+    if mine is None or rival is None or mine < MIN_R or mine - rival < MIN_MARGIN:
+        return "COMMON_SUPPORT_UNSTABLE", evidence
+
+    removed = set()
+    for series in (x, y, z):
+        removed.update(sorted(range(n), key=lambda i: (-abs(series[i]), ts[i]))[:TRIM_EXTREMES])
+    xx, yy, zz = ([v for i, v in enumerate(series) if i not in removed] for series in (x, y, z))
+    mine, rival = _score(xx, yy), _score(xx, zz)
+    evidence.update(trimmed_common=len(xx), trimmed_winner=_fmt(mine), trimmed_rival=_fmt(rival))
+    if mine is None or rival is None or mine < MIN_R or mine - rival < MIN_MARGIN:
+        return "OUTLIER_SENSITIVE", evidence
+
+    ranks = _midranks(x)
+    rank, rival_rank = pearson(ranks, _midranks(y)), pearson(ranks, _midranks(z))
+    direction, rival_direction = (sum((u > 0) == (v > 0) for u, v in zip(x, series)) / n
+                                  for series in (y, z))
+    influence = _influence(x, y)
+    evidence.update(spearman=_fmt(rank), spearman_rival=_fmt(rival_rank),
+                    direction=_fmt(direction), direction_rival=_fmt(rival_direction),
+                    influence=_fmt(influence))
+    if rank < MIN_RANK or rank - rival_rank < MIN_MARGIN:
+        return "RANK_DISAGREEMENT", evidence
+    if direction < MIN_DIRECTION or direction - rival_direction < MIN_MARGIN:
+        return "DIRECTION_DISAGREEMENT", evidence
+    if influence > MAX_INFLUENCE:
+        return "CONCENTRATED_INFLUENCE", evidence
+    blocks = [[] for _ in range(BLOCK_COUNT)]
+    for i, stamp in enumerate(ts):
+        blocks[(stamp - window.start) * BLOCK_COUNT // (window.end - window.start)].append(i)
+    evidence["blocks"] = []
+    for block in blocks:
+        bx, by, bz = ([series[i] for i in block] for series in (x, y, z))
+        evidence["blocks"].append({"pairs": len(block)})
+        if len(block) < MIN_BLOCK_PAIRS or any(min(s) == max(s) for s in (bx, by, bz)):
+            return "INSUFFICIENT_BLOCK_SUPPORT", evidence
+        mine, rival = pearson(bx, by), pearson(bx, bz)
+        evidence["blocks"][-1].update(winner=_fmt(mine), rival=_fmt(rival))
+        if mine < MIN_BLOCK_R or mine - rival < MIN_MARGIN:
+            return "BLOCK_INCONSISTENT", evidence
+    return "PASS", evidence
+
+
 def diagnose(plan: Plan, trusted_plan_sha256: str, broker: Path, reference: Path) -> dict:
     """Pass an independently pinned plan digest. Rejected inputs raise ValueError."""
     _validate(plan, trusted_plan_sha256)
@@ -218,12 +299,20 @@ def diagnose(plan: Plan, trusted_plan_sha256: str, broker: Path, reference: Path
             runner_up = worst[2]
             if worst[0] < MIN_MARGIN:
                 reason = "AMBIGUOUS_OFFSET"
-        robust = {k: v for k, v in trimmed.items() if v is not None}
         if reason == "PASS":
-            ordered = sorted(robust.items(), key=lambda kv: -kv[1])
-            if (len(robust) != len(OFFSETS) or ordered[0][0] != winner or ordered[0][1] < MIN_R
-                    or ordered[0][1] - ordered[1][1] < MIN_MARGIN):
+            # Retain F1's full-feed eligibility and winner floor. Compare rivals only
+            # on identically trimmed support, never by ranking unrelated samples.
+            if any(v is None for v in trimmed.values()) or trimmed[winner] < MIN_R:
                 reason = "OUTLIER_SENSITIVE"
+        if reason == "PASS":
+            for row in comparisons:
+                rival = row["rival"]
+                common = sorted(set(support[winner]).intersection(support[rival]))
+                x, y = _pairs(a, b, common, winner * 3600)
+                z = [b[t - rival * 3600] for t in common]
+                reason, row["robust"] = _robust_duel(plan.broker, common, x, y, z)
+                if reason != "PASS":
+                    break
         if reason == "PASS" and any(abs(raw[t] - ref[t - winner * 3600]) * 1e6 > plan.max_log_error_ppm
                                     for t in raw if t - winner * 3600 in ref):
             reason = "SCALE_ANOMALY_FIT"
@@ -236,6 +325,10 @@ def diagnose(plan: Plan, trusted_plan_sha256: str, broker: Path, reference: Path
                 method=dict(offsets=[OFFSETS.start, OFFSETS.stop - 1],
                             min_informative_pairs=MIN_INFORMATIVE_PAIRS, min_r=_fmt(MIN_R),
                             min_margin=_fmt(MIN_MARGIN), trim_extremes=TRIM_EXTREMES),
+                robust_policy=dict(min_spearman=_fmt(MIN_RANK), min_direction=_fmt(MIN_DIRECTION),
+                                   blocks=BLOCK_COUNT, min_block_pairs=MIN_BLOCK_PAIRS,
+                                   min_block_r=_fmt(MIN_BLOCK_R), influence_fraction=_fmt(INFLUENCE_FRACTION),
+                                   max_influence=_fmt(MAX_INFLUENCE), min_margin=_fmt(MIN_MARGIN)),
                 candidates=candidates, winner_offset=winner, runner_up_offset=runner_up,
                 comparisons=comparisons, diagnostic=reason, observed=observed,
                 review=_review(plan), formal_gate="BLOCKED")
