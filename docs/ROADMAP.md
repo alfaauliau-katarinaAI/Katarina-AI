@@ -420,7 +420,7 @@ Antrean kerja, gerbang promosi, LIVE OFF, Risk Governor dan batas 35% tidak beru
 | P2 keunggulan setelah biaya | Alat Tahap 1: registry berantai hash, pembanding, bootstrap, `HoldoutVault` | Belum ada satu strategi pun yang lulus | WP10b (biaya), WP8b (setup) — sudah di roadmap |
 | P3 tugas jangka panjang | Modul lama `lab/continuous_research_lab.py`, `lab/autonomous_research.py` | Checkpoint, anggaran, pemulihan belum diuji | Paket baru **setelah** Tahap 1 lulus untuk satu strategi |
 | P4 bukti virtual vs eksekusi | Tangga kewenangan memisahkan paper/DEMO; `decision_shadow`; `demo_readiness.py` | Belum ada fill DEMO | Tidak ada paket baru; ikuti Tahap 3 |
-| P5 kesiapan operasional | Kriteria Tahap 0–3, WP6 butir 4 (restart), bagian "Sebelum akun riil" | Restart VPS tanpa login; Tahap 0–3 belum lulus | WP6 butir 4 (Claude) |
+| P5 kesiapan operasional | Kriteria Tahap 0–3, WP6 butir 4 (restart), bagian "Sebelum akun riil" | Restart VPS tanpa login; Tahap 0 PASS 3 Des 2026, Tahap 1 menunggu pengesahan formal, Tahap 2–3 belum lulus | WP6 butir 4 (Claude) |
 
 **Jawaban pertanyaan 3:** ya. Auditor data baca-saja boleh disiapkan setelah WP13 dan WP8c tanpa menunggu Tahap 1,
 karena hanya membaca data dan tidak memilih atau menyetel strategi.
