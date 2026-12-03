@@ -70,10 +70,15 @@ def fetch_hour(url: str, tries: int = 4) -> tuple[bytes | None, str, str]:
 
 
 def acquire_day(day: date, root: Path, delay: float, max_hours: int, start_hour: int = 0) -> dict:
+    # Reject holdout and accidental overwrite before creating any files or fetching.
+    if not date(2024, 1, 1) <= day < DEV_CUTOFF:
+        raise ValueError("DEVELOPMENT_DATE_OUTSIDE_SCOPE")
+    if not 1 <= max_hours <= 24 or not 0 <= start_hour <= 23 or start_hour + max_hours > 24 or not 0 <= delay <= 10:
+        raise ValueError("INVALID_ACQUISITION_BOUNDS")
     folder = root / day.isoformat()
-    folder.mkdir(parents=True, exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=False)
     raw_dir = folder / "raw"
-    raw_dir.mkdir(exist_ok=True)
+    raw_dir.mkdir()
     day_csv = folder / "ticks.csv.gz"
     temp_csv = folder / "ticks.csv.gz.part"
     hours = []
@@ -88,10 +93,11 @@ def acquire_day(day: date, root: Path, delay: float, max_hours: int, start_hour:
             payload, status, fetched_url = fetch_hour(url)
             note = {"hour_utc": hour, "url": fetched_url, "status": status, "rows": 0}
             if payload is None:
-                if status != "HTTP_404_NO_FILE":
-                    failures += 1
+                # Missing hour is not proof of a scheduled market closure.
+                failures += 1
             elif len(payload) == 0:
                 note["status"] = "HTTP_200_EMPTY"
+                failures += 1
             elif len(payload) > 18 * 1024 * 1024:
                 note["status"] = "REJECTED_TOO_LARGE"
                 failures += 1
@@ -100,7 +106,9 @@ def acquire_day(day: date, root: Path, delay: float, max_hours: int, start_hour:
                 note["source_sha256"] = digest(payload)
                 try:
                     records = list(extract_ticks(payload, day, hour))
-                    if records and records[0][0] < last_ms:
+                    if not records:
+                        raise ValueError("EMPTY_DECODED_HOUR")
+                    if records[0][0] < last_ms:
                         raise ValueError("OUT_OF_ORDER_BETWEEN_HOURS")
                     (raw_dir / f"{hour:02d}h_ticks.bi5").write_bytes(payload)
                     writer.writerows(records)
@@ -135,7 +143,7 @@ def acquire_day(day: date, root: Path, delay: float, max_hours: int, start_hour:
         "end_hour_utc_exclusive": start_hour + max_hours,
         "network_or_decode_failures": failures,
         "hours": hours,
-        "research_role": "development_candidate" if day < DEV_CUTOFF else "holdout_not_for_tuning",
+        "research_role": "development_candidate",
         "status": (("ACQUIRED_CHUNK_PENDING_REASSEMBLY" if max_hours < 24
                     else "ACQUIRED_PENDING_SESSIONS_COST_AND_COVERAGE_VERIFICATION")
                    if total > 0 and failures == 0 and len(hours) == max_hours
@@ -177,8 +185,8 @@ def main():
     if not 1 <= args.max_hours <= 24 or not 0 <= args.start_hour <= 23 or args.start_hour + args.max_hours > 24 or not 0 <= args.delay <= 10:
         parser.error("invalid max hours / delay")
     day = date.fromisoformat(args.date)
-    if not date(2024, 1, 1) <= day <= date(2026, 11, 13):
-        parser.error("date outside requested scope")
+    if not date(2024, 1, 1) <= day < DEV_CUTOFF:
+        parser.error("development date must precede 2026-10-13 UTC")
     report = acquire_day(day, Path(args.output), args.delay, args.max_hours, args.start_hour)
     print("FINAL_RESULT", json.dumps({
         k: report[k] for k in ("date_utc", "tick_count", "hours_attempted",
