@@ -11,7 +11,7 @@
 | Observer VPS | Scheduled task Running, status WAITING, 19.094 siklus runtime, 12.737 sukses, 0 kegagalan beruntun, 0 order; heartbeat 08:51 WIB | Counter runtime bukan denominator resmi Tahap 0 |
 | Deployment kode VPS | `05459b68818fa8f9e6b8fc6be8166f4e4d733459`; worktree bersih | Tidak ada deploy atau restart pada audit ini; KAT-CG-05 tetap berlaku |
 | Kapasitas VPS | RAM total 2.096.604 KiB, tersedia 631.360 KiB pada 08:52 WIB | Riset berat harus terisolasi; pembatas resource dan bukti noninterference tetap diperlukan |
-| Tahap 1 | Validator ilmiah tersedia; 32 tes khusus validasi/guard lulus pada CI PR #318 head `b60358f` | Formal acceptance/review belum selesai; bukti sintetis bukan profitabilitas |
+| Tahap 1 | **PASS teknis 4/4**; 32/32 tes VPS dan fixture deterministik lulus 3 Des 15:36 WIB; [bukti](research/STAGE1_ACCEPTANCE_20261203.md) | Pengesahan formal/review belum selesai; bukti sintetis bukan profitabilitas |
 | Data historis broker | **DATA_BLOCKED** — jam bar historis independen dan M5 broker pre-cutoff belum terbukti | [#255](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/255); kedua DC menunjuk host produksi yang sama; jangan initialize terminal produksi untuk riset |
 | Akuisisi data eksternal | Draft [#313](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/313); perbaikan pemicu manual `c461013` CI PASS | Smoke sebelumnya HTTP 503, 33.761 tick, INCOMPLETE; Dukascopy bukan Valetax |
 | Dokumentasi | PR [#318](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/318) mengonsolidasi kelulusan dan prioritas #317 | Review independen dan CI exact HEAD sebelum merge |
