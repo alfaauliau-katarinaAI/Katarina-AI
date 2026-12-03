@@ -1641,9 +1641,9 @@
       "sha256": "c43f769b0f408c23eb038189d6d8c5018e788b748afb6288b61528c74b6e402c"
     },
     "src/katarina/research/historical_clock_v2.py": {
-      "bytes": 8606,
-      "normalized_sha256": "39ce088197b74e662c3f4e7cf3db2ab4d6b6c25755a604f939df5c4a3af0e1fa",
-      "sha256": "39ce088197b74e662c3f4e7cf3db2ab4d6b6c25755a604f939df5c4a3af0e1fa"
+      "bytes": 14579,
+      "normalized_sha256": "777d64d3420d729f78b1893980142a30553f47a3cfc0bba8076425d91eb0f870",
+      "sha256": "777d64d3420d729f78b1893980142a30553f47a3cfc0bba8076425d91eb0f870"
     },
     "src/katarina/research/market_intelligence.py": {
       "bytes": 11271,

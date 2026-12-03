@@ -60,11 +60,36 @@ python scripts/research/historical_clock_v2.py plan.json PLAN_SHA raw.json ref.j
 
 Exit 0 mensyaratkan diagnostic PASS. Evidence hanya mencakup pasangan return
 di observed. Fungsi matching_clock_rules menghitung ulang sampel dan
-mengembalikan semua aturan konsisten beserta offset standarnya. Beberapa
-aturan berarti ambigu. Formal gate tetap BLOCKED.
+mengembalikan `status` (UNIQUE/AMBIGUOUS/NONE), `rules` dan `coverage`
+(source, simbol, timeframe, jumlah sampel, raw pertama/terakhir, status DST
+EU/US yang teramati, `valid_for=OBSERVED_RAW_TIMESTAMPS_ONLY`). Hanya UNIQUE
+yang menunjuk satu aturan, dan tetap tidak berlaku di luar coverage. Formal
+gate tetap BLOCKED.
 
 Untuk blob Git SHA-1 atas byte paket asli, isi reference_blob_oid. Identitas
 blob dan digest SHA-256 diperiksa pada byte yang sama. Gunakan
 replaces_plan_sha256 dan replacement_reason berpasangan untuk revisi sumber.
 Batas skala juga membatasi log(high/low) dan perubahan log-close berurutan
 sebelum agregasi. Batas diagnostik ini masih memerlukan review independen.
+
+## Penguatan pasca-audit A0 (method `historical-clock-v2.2`, 4 Desember 2026)
+
+Menutup temuan F1–F7 review audit 6177209342 pada `45878348`. Parameter dibekukan
+sebelum pengujian dan dicatat di setiap report (`body.method`); threshold asli
+tidak dilonggarkan. Plan v2.1 lama ditolak `METHOD_VERSION` dan harus dijalankan
+ulang dengan plan baru (hasil lama tetap disimpan sebagai riwayat).
+
+| Temuan | Aturan v2.2 | Reason code |
+|---|---|---|
+| F1 outlier | Setiap kandidat juga dinilai setelah membuang 5 return absolut terbesar tiap feed (`TRIM_EXTREMES=5`). PASS hanya jika pemenang trimmed sama, r trimmed ≥ 0,95 dan margin trimmed ≥ 0,10. | `OUTLIER_SENSITIVE` |
+| F2 informasi | Skor hanya bila ≥ 100 pasangan dengan return nonzero pada kedua feed dan varians positif. | `INSUFFICIENT_CANDIDATES` |
+| F3 support | Ke-27 offset wajib dapat dinilai. Pemenang dibandingkan dengan setiap rival pada return broker yang sama (common support); r pemenang ≥ 0,95 dan selisih ≥ 0,10 di setiap perbandingan. Rincian di `comparisons`. | `INSUFFICIENT_CANDIDATES`, `INSUFFICIENT_COMMON_SUPPORT`, `LOW_CORRELATION`, `AMBIGUOUS_OFFSET` |
+| F4 review/kode | `reviewer` = `pending` atau `github:<login>`. Report memuat `review` (status `PENDING`/`CLAIMED_UNVERIFIED`, `approval=NOT_GRANTED_BY_VALIDATOR`) dan `code.module_sha256` (line ending dinormalisasi). `verify(..., require_reviewer=True)` / CLI `--require-reviewer` menolak pending. Klaim reviewer bernama tetap harus dicocokkan dengan catatan review GitHub. | `REVIEWER_IDENTITY`, `REVIEW_PENDING` |
+| F5 aturan | `matching_clock_rules` mengembalikan status + coverage, menolak sampel ganda dan scope source/simbol/timeframe berbeda. | `DUPLICATE_SAMPLE`, `SCOPE_CONFLICT` |
+| F6 skala | Penolakan input per bar dan penolakan diagnostik pemenang dipisah. | `SCALE_ANOMALY_BAR`, `SCALE_ANOMALY_FIT` |
+| F7 batas input | File feed ≤ 8 MiB. Window referensi wajib mencakup seluruh shift: `broker.start − reference.start` ∈ [14 j + 5 m, 16 j], `reference.end − broker.end` ∈ [12 j, 14 j]. | `FEED_TOO_LARGE`, `REFERENCE_WINDOW` |
+
+Batas yang tersisa: trimming 5 return menahan satu sampai dua spike bersama, bukan
+manipulasi sistematis banyak bar; sumber referensi tetap harus dipilih dan dipin
+sebelum evaluasi. Penguatan ini dapat membuat lebih banyak sampel BLOCKED (fail-closed);
+efeknya pada sampel privat VPS belum diuji ulang.

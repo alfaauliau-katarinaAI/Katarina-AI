@@ -16,6 +16,8 @@ def main() -> int:
     parser.add_argument("broker", type=Path)
     parser.add_argument("reference", type=Path)
     parser.add_argument("--verify", type=Path, metavar="REPORT")
+    parser.add_argument("--require-reviewer", action="store_true",
+                        help="with --verify, reject a report whose reviewer is still pending")
     args = parser.parse_args()
     try:
         fields = json.loads(args.plan.read_bytes())
@@ -23,7 +25,8 @@ def main() -> int:
                     **fields)
         inputs = (plan, args.plan_sha256, args.broker, args.reference)
         if args.verify:
-            verify(json.loads(args.verify.read_bytes()), *inputs)
+            verify(json.loads(args.verify.read_bytes()), *inputs,
+                   require_reviewer=args.require_reviewer)
         else:
             report = diagnose(*inputs)
             print(canonical_json_text(report))

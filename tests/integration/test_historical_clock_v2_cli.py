@@ -2,7 +2,7 @@ import json
 import subprocess
 import sys
 import unittest
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from tests.unit.research import test_historical_clock_v2 as fixtures
@@ -23,8 +23,14 @@ class OfflineClockIntegration(unittest.TestCase):
         report = raw.with_name("report")
         report.write_bytes(first)
         subprocess.run(command + ["--verify", str(report)], check=True)
-        self.assertEqual(matching_clock_rules([(plan, pin, raw, ref)]),
-                         {"fixed": 2, "EU": 2, "US": 1})
+        single = matching_clock_rules([(plan, pin, raw, ref)])
+        self.assertEqual((single["status"], single["rules"]), ("AMBIGUOUS", {"fixed": 2, "EU": 2, "US": 1}))
+        self.assertEqual(single["coverage"]["valid_for"], "OBSERVED_RAW_TIMESTAMPS_ONLY")
+        with self.assertRaisesRegex(ValueError, "DUPLICATE_SAMPLE"):
+            matching_clock_rules([(plan, pin, raw, ref)] * 2)
+        pending = subprocess.run(command + ["--verify", str(report), "--require-reviewer"], capture_output=True)
+        self.assertNotEqual(pending.returncode, 0)
+        self.assertIn(b"REVIEW_PENDING", pending.stderr)
         ref.write_bytes(b"changed")
         failed = subprocess.run(command + ["--verify", str(report)], capture_output=True)
         self.assertNotEqual(failed.returncode, 0)
@@ -39,7 +45,20 @@ class OfflineClockIntegration(unittest.TestCase):
             fixture.setUp()
             self.addCleanup(fixture.doCleanups)
             start = int(datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp())
-            fixture.rows = [[start + i * 300, *row[1:]] for i, row in enumerate(fixture.rows)]
+            shift = start - fixture.start
+            fixture.context = [[t + shift, *row] for t, *row in fixture.context]
+            fixture.rows = [[t + shift, *row] for t, *row in fixture.rows]
             fixture.start = start
             samples.append(fixture.inputs(offset=offset))
-        self.assertEqual(matching_clock_rules(samples), {"EU": 2})
+        result = matching_clock_rules(samples)
+        self.assertEqual((result["status"], result["rules"]), ("UNIQUE", {"EU": 2}))
+        coverage = result["coverage"]
+        self.assertEqual((coverage["samples"], coverage["symbol"], coverage["eu_dst_states"],
+                          coverage["us_dst_states"]), (3, "EURUSD.vx", [False, True], [False, True]))
+        with self.assertRaisesRegex(ValueError, "OFFSET_CONFLICT|DIAGNOSTIC_REJECTED|SCOPE_CONFLICT"):
+            other = fixtures.ClockTests()
+            other.setUp()
+            self.addCleanup(other.doCleanups)
+            plan, pin, raw, ref = other.inputs()
+            changed = replace(plan, broker=replace(plan.broker, symbol="XAUUSD.vx"))
+            matching_clock_rules(samples + [(changed, pin, raw, ref)])
