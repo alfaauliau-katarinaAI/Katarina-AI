@@ -820,8 +820,8 @@ def audit(
             })
         else:
             try:
-                from katarina.research.dev_dataset import _validated_manifest
-                _, manifest_data, _, _, _ = _validated_manifest(d_path, manifest_pin)
+                from katarina.research.dev_dataset import _iter_archive, _validated_manifest
+                _, manifest_data, start, end, _ = _validated_manifest(d_path, manifest_pin)
                 findings.append({
                     "check": "dataset_manifest_hash",
                     "status": "PASS",
@@ -834,66 +834,23 @@ def audit(
                 for f_rel, meta in sorted(files.items()):
                     f_file_path = d_path / f_rel
                     f_expected_sha = meta.get("sha256")
-                    if not f_file_path.is_file():
-                        findings.append({
-                            "check": "dataset_file_exists",
-                            "status": "BLOCKED",
-                            "reason": f"DATASET_FILE_MISSING_{f_rel}",
-                            "source": {"file": str(f_file_path), "sha256": ""},
-                        })
+                    source = {"file": str(f_file_path), "sha256": f_expected_sha or ""}
+                    try:
+                        for _ in _iter_archive(f_file_path, meta, start, end):
+                            pass
+                    except ValueError as exc:
+                        reason = str(exc)
+                        check = "dataset_clock_evidence"
+                        if reason == "development_file_missing":
+                            check = "dataset_file_exists"
+                        elif reason == "development_file_hash_mismatch":
+                            check = "dataset_file_hash"
+                        elif not meta.get("clock_evidence"):
+                            reason = f"CLOCK_EVIDENCE_MISSING_FOR_{f_rel}"
+                        findings.append(dict(check=check, status="BLOCKED", reason=reason, source=source))
                     else:
-                        with f_file_path.open("rb") as f_in:
-                            f_sha = hashlib.file_digest(f_in, "sha256").hexdigest()
-                        if f_sha != f_expected_sha:
-                            findings.append({
-                                "check": "dataset_file_hash",
-                                "status": "BLOCKED",
-                                "reason": f"FILE_HASH_MISMATCH_{f_sha}_EXPECTED_{f_expected_sha}",
-                                "source": {"file": str(f_file_path), "sha256": f_sha},
-                            })
-                        else:
-                            findings.append({
-                                "check": "dataset_file_hash",
-                                "status": "PASS",
-                                "reason": None,
-                                "source": {"file": str(f_file_path), "sha256": f_sha},
-                            })
-
-                    # Verify clock_evidence
-                    clock_evidence = meta.get("clock_evidence", [])
-                    if not clock_evidence:
-                        findings.append({
-                            "check": "dataset_clock_evidence",
-                            "status": "BLOCKED",
-                            "reason": f"CLOCK_EVIDENCE_MISSING_FOR_{f_rel}",
-                            "source": {"file": str(f_file_path), "sha256": f_expected_sha or ""},
-                        })
-                    else:
-                        evidence_valid = True
-                        for chunk in clock_evidence:
-                            shift = chunk.get("shift_hours")
-                            src_sha = chunk.get("source_sha256")
-                            time_basis = chunk.get("time_basis")
-                            if (type(shift) is not int or not -12 <= shift <= 14
-                                    or time_basis != "INDEPENDENT_UTC"
-                                    or not isinstance(src_sha, str)
-                                    or not re.fullmatch(r"[a-fA-F0-9]{64}", src_sha)):
-                                evidence_valid = False
-                                break
-                        if not evidence_valid:
-                            findings.append({
-                                "check": "dataset_clock_evidence",
-                                "status": "BLOCKED",
-                                "reason": f"INVALID_CLOCK_EVIDENCE_IN_{f_rel}",
-                                "source": {"file": str(f_file_path), "sha256": f_expected_sha or ""},
-                            })
-                        else:
-                            findings.append({
-                                "check": "dataset_clock_evidence",
-                                "status": "PASS",
-                                "reason": None,
-                                "source": {"file": str(f_file_path), "sha256": f_expected_sha or ""},
-                            })
+                        for check in ("dataset_file_hash", "dataset_clock_evidence"):
+                            findings.append(dict(check=check, status="PASS", reason=None, source=source))
             except Exception as exc:
                 findings.append({
                     "check": "dataset_manifest_readable",

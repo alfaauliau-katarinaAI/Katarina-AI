@@ -305,6 +305,9 @@ class TestDataAuditWP14(unittest.TestCase):
         uri = self.db_path.resolve().as_uri() + "?mode=ro"
         with contextlib.closing(sqlite3.connect(uri, uri=True)) as ro_db:
             ro_db.execute("PRAGMA query_only = ON")
+            unpinned = data_health.audit(ro_db, now, dataset_dir=str(dataset_dir))
+            self.assertTrue(any("external_manifest_pin_required" in (f["reason"] or "")
+                                for f in unpinned["findings"]))
             report = data_health.audit(ro_db, now, dataset_dir=str(dataset_dir), manifest_pin=fixture_pin(dataset_dir))
 
         checks = {f["check"]: f for f in report["findings"] if f["check"].startswith("dataset_")}

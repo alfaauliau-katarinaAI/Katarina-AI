@@ -93,6 +93,24 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(sum(row is not None for row, _ in events), 12)
         self.assertEqual(sum(gap is not None and gap[2] == "BROKER_CLOCK_FOLD" for _, gap in events), 12)
 
+    def test_native_h4_asof_and_cutoff(self):
+        from katarina.research.dev_dataset import DEV_CUTOFF_UTC
+        from tests.unit.research.test_wp4_replay import Spy
+
+        start = DEV_CUTOFF_UTC - timedelta(days=11)
+        with tempfile.TemporaryDirectory() as tmp:
+            export_dev_bars(NativeBroker(3), ["EURUSD"], start=start, end=DEV_CUTOFF_UTC, out=tmp)
+            bars = load_dev_dataset(tmp, manifest_pin=fixture_pin(tmp))["EURUSD"]
+            last = datetime.fromisoformat(bars["H4"][-1]["closed_at_utc"])
+            self.assertEqual(last, DEV_CUTOFF_UTC - timedelta(hours=3))
+            spy = Spy()
+            replay_technical_signals.replay_symbol(bars, "EURUSD", point=.01, pipeline=spy, max_cycles=4000)
+            self.assertTrue(spy.calls)
+            for call in spy.calls:
+                asof = int(call["as_of_utc"].timestamp())
+                expected = ((asof + 10800) // 14400) * 14400 - 10800
+                self.assertEqual(int(call["candles"]["H4"][-1].closed_at_utc.timestamp()), expected)
+
     def test_checkpoint_native_restart_and_freeze(self):
         change = datetime(2025, 9, 2, 1, tzinfo=UTC)
         end = change + timedelta(days=1)

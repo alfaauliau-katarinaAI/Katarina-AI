@@ -1216,9 +1216,9 @@
       "sha256": "98b7060ed496aa327c5aa740e17aaba00544ee92235d875ba3664ec5bda9dcc9"
     },
     "src/katarina/intelligence/operations/data_health.py": {
-      "bytes": 44849,
-      "normalized_sha256": "c797a78cc091515b75a3c07fa2d9f70a2e6c0601b1f0f9386dc319e5857a9102",
-      "sha256": "c797a78cc091515b75a3c07fa2d9f70a2e6c0601b1f0f9386dc319e5857a9102"
+      "bytes": 42591,
+      "normalized_sha256": "425599b50d38c807fc6618b4f3651ce6943788d14f441b140aaed54fabe80471",
+      "sha256": "425599b50d38c807fc6618b4f3651ce6943788d14f441b140aaed54fabe80471"
     },
     "src/katarina/intelligence/operations/file_housekeeping.py": {
       "bytes": 6717,
