@@ -103,6 +103,8 @@ Satu `UnifiedKatarinaBrain` mengoordinasikan modul canonical. LLM/agent boleh me
 | 5 (paralel teknis) | A4: audit agent loop existing, task/registry/checkpoint/alerts | Uji research-only end-to-end dengan batas resource |
 | 6 | A5: OOS, holdout final sekali, calibration, DEMO/LIVE gate | Bukti resmi dan persetujuan eksplisit, bukan berdasarkan jadwal |
 
+**Catatan 4 Des 2026 (audit gabungan #322):** mandat Owner terbaru di [#262](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/262) adalah serial, A0 saja; baris bertanda "paralel" di atas ditangguhkan sampai A0 selesai. Spesifikasi dan validator clock V2.3 di baris 1 sudah selesai teknis; sisa A0 adalah data D1–D4 (#255). Paket staging #322 menggabungkan #319–#322 atas permintaan Owner; di luar itu tetap satu paket satu PR.
+
 ## Prinsip utama
 
 > **Katarina boleh terus mencari ilmu tanpa batas, tetapi kewenangannya untuk mengubah keputusan trading
