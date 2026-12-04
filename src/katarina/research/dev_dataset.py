@@ -51,9 +51,14 @@ def _metadata(broker, symbol):
     info = broker.symbol_info(symbol)
     if info is None:
         raise ValidationError("broker_symbol_metadata_unavailable")
+    if getattr(info, "name", symbol) != symbol:
+        raise ValidationError("broker_symbol_metadata_mismatch")
     fields = ("point", "trade_tick_size", "trade_contract_size")
     try:
-        values = tuple(float(getattr(info, key)) for key in fields)
+        raw = tuple(getattr(info, key) for key in fields)
+        if any(isinstance(value, bool) for value in raw):
+            raise ValidationError("broker_symbol_metadata_invalid")
+        values = tuple(float(value) for value in raw)
     except (TypeError, ValueError, AttributeError) as error:
         raise ValidationError("broker_symbol_metadata_invalid") from error
     if not all(math.isfinite(x) and x > 0 for x in values):

@@ -49,7 +49,7 @@ class SignedProofTests(unittest.TestCase):
         f = fixtures.ClockTests()
         f.setUp()
         self.addCleanup(f.doCleanups)
-        self.start = datetime(2025, 1, 15, tzinfo=timezone.utc)
+        self.start = getattr(self, "sample_start", datetime(2025, 1, 15, tzinfo=timezone.utc))
         self.end = self.start + timedelta(days=1)
         delta = int(self.start.timestamp()) - f.start
         f.context = [[t + delta, *p] for t, *p in f.context]
@@ -146,6 +146,41 @@ class SignedProofTests(unittest.TestCase):
             self.load()
         self.broker.copy_rates_range.assert_not_called()
 
+    def test_signed_but_stale_code_or_unapproved_report(self):
+        p = self.packet / "report.json"
+        report = json.loads(p.read_bytes())
+        report["body"]["code"]["dependencies"]["katarina.research.dev_dataset"] = "0"*64
+        report["sha256"] = digest(report["body"])
+        p.write_bytes(canonical_json_bytes(report))
+        review = dict(self.review, report_sha256=report["sha256"])
+        self.sign("review", review)
+        self.sign("formal", dict(self.formal, review_sha256=digest(review)))
+        with self.assertRaisesRegex(ValidationError, "REPORT_MISMATCH"):
+            self.load()
+        self.broker.copy_rates_range.assert_not_called()
+
+    def test_shared_key_rejected_even_with_two_valid_signatures(self):
+        review_key = self.root / "review.pub"
+        key = " ".join(review_key.read_text().split()[:2])
+        (self.trust / "allowed_signers").write_text(f"review {key}\n")
+        self.policy["formal"].update(principal="review", fingerprint=self.policy["review"]["fingerprint"])
+        self.sign("formal", dict(self.formal, principal="review"), signer="review")
+        with self.assertRaisesRegex(ValidationError, "ROLE_CONFLICT"):
+            self.load()
+
+    def test_server_switch_during_fetch_cannot_freeze(self):
+        broker = self.load()
+        self.broker.symbol_info.return_value = SimpleNamespace(point=.01, trade_tick_size=.01,
+                                                              trade_contract_size=100.)
+        def switch(*args):
+            self.broker.account_info.return_value.server = "wrong"
+            return []
+        self.broker.copy_rates_range.side_effect = switch
+        out = self.root / "sample"
+        with self.assertRaisesRegex(ValidationError, "SERVER"):
+            broker.export_m5_sample(out, self.start, self.end)
+        self.assertFalse((out / "sample-manifest.json").exists())
+
     def test_formal_decisions(self):
         for field, value, reason in [("offset", 3, "SCOPE"), ("decision", "PENDING", "APPROVAL"),
                                      ("expires", self.start.isoformat(), "EXPIRED"),
@@ -160,3 +195,13 @@ class SignedProofTests(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "WP8_CONFLICT"):
             self.load().verified_historical_bar_shift("EURUSD.vx", "M5", self.start, self.end)
         self.broker.copy_rates_range.assert_not_called()
+
+class TransitionTests(unittest.TestCase):
+    def test_signed_interval_crossing_eu_transition_refused(self):
+        fixture = SignedProofTests()
+        fixture.sample_start = datetime(2025, 3, 30, tzinfo=timezone.utc)
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        with self.assertRaisesRegex(ValidationError, "CLOCK_PROOF_TRANSITION"):
+            fixture.load()
+        fixture.broker.copy_rates_range.assert_not_called()

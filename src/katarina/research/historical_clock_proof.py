@@ -172,5 +172,20 @@ class HistoricalClockProofAdapter:
             return _freeze(self, (self._symbol,), _utc(start), _utc(end), out, 1,
                            None, self._server, sample=True)
 
-    def __getattr__(self, name: str):
-        return getattr(self._broker, name)
+    @property
+    def TIMEFRAME_M5(self):
+        return getattr(self._broker, "TIMEFRAME_M5", "M5")
+
+    def symbol_info(self, symbol: str):
+        _require(symbol == self._symbol, "CLOCK_PROOF_SCOPE")
+        return self._broker.symbol_info(symbol)
+
+    def copy_rates_range(self, symbol: str, frame, raw_start: datetime, raw_last: datetime):
+        _require(frame == self.TIMEFRAME_M5, "CLOCK_PROOF_SCOPE")
+        delta = timedelta(hours=self._shift)
+        start = _utc(raw_start) - delta
+        end = _utc(raw_last) - delta + timedelta(microseconds=1)
+        self.verified_historical_bar_shift(symbol, "M5", start, end)
+        rows = self._broker.copy_rates_range(symbol, frame, raw_start, raw_last)
+        self.verified_historical_bar_shift(symbol, "M5", start, end)
+        return rows
