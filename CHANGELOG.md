@@ -1,5 +1,10 @@
 # Perubahan material Katarina AI
 
+## 2026-12-04 - Audit R3/N1 (Claude): arsip dev diparse dari handle yang sama dengan yang di-hash
+
+- `dev_dataset._iter_archive` dulu meng-hash arsip lalu membukanya ulang lewat path; file yang ditukar (rename) atau ditulis ulang setelah hash, berukuran sama, diparse dengan harga berbeda walaupun pin manifest benar. Kini satu handle dipakai untuk hash awal dan parse, dan byte yang benar-benar diparse di-hash ulang sebelum iterator selesai (`development_file_hash_mismatch`).
+- Tes regresi swap/rewrite dan penolakan schema 1 di `tests/integration/test_a0_qa_regressions.py`. Tidak ada perubahan kontrak, threshold, observer, Risk Governor atau promotion lock.
+
 ## 2026-12-04 - Audit akhir engineering A0 (Claude): verifier SSH terisolasi dan recheck sebelum publish
 
 - `historical_clock_proof._signed_record` menjalankan Git tanpa konfigurasi global/sistem dan tanpa variabel `GIT_*`, dengan `gpg.ssh.program=ssh-keygen` terpin. Sebelumnya konfigurasi ambient (mis. `GIT_CONFIG_GLOBAL` atau `GIT_CONFIG_COUNT`) dapat memilih program verifikasi yang melaporkan status `G` palsu untuk commit yang ditandatangani kunci tak dipercaya.

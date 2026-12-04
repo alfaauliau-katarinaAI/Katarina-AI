@@ -102,3 +102,90 @@ class PublishRecheckTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ArchiveSwapTests(unittest.TestCase):
+    """R3/N1 audit: the archive parsed must be the archive hashed (no hash/parse TOCTOU)."""
+
+    @staticmethod
+    def _same_size_tamper(path):
+        import gzip
+        import io
+        text = gzip.decompress(path.read_bytes()).decode("ascii").splitlines(True)
+        row = text[1].split(",")
+        high, low = float(row[2]), float(row[3])
+        for digit in "0123456789":
+            candidate = row[4][:-1] + digit
+            if candidate != row[4] and low <= float(candidate) <= high:
+                row[4] = candidate
+                break
+        text[1] = ",".join(row)
+        payload, size = "".join(text).encode("ascii"), path.stat().st_size
+
+        def pack(level, name):
+            buffer = io.BytesIO()
+            with gzip.GzipFile(filename=name, fileobj=buffer, mode="wb", compresslevel=level, mtime=0) as stream:
+                stream.write(payload)
+            return buffer.getvalue()
+
+        for level in range(9, 0, -1):  # pad the gzip FNAME header to reach the pinned size
+            short = size - len(pack(level, ""))
+            if short == 0 or short >= 2:
+                data = pack(level, "n" * (short - 1) if short else "")
+                if len(data) == size and data != path.read_bytes():
+                    return data
+        raise AssertionError("same-size tamper not constructible")
+
+    def _export(self, tmp):
+        from tests.integration.test_native_dataset import START, NativeBroker
+        dd.export_dev_bars(NativeBroker(2), ["EURUSD"], start=START, end=START + timedelta(days=1),
+                           out=tmp, chunk_days=1)
+        pin = __import__("tests.unit.research._manifest_fixture", fromlist=["x"]).fixture_pin(tmp)
+        return pin, Path(tmp) / "EURUSD" / "M5.csv.gz"
+
+    def test_swapped_or_rewritten_archive_after_hash_is_never_parsed(self):
+        # Windows refuses to replace a file that is open, so only the rewrite path applies there.
+        for mode in (("rewrite",) if os.name == "nt" else ("rename", "rewrite")):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                pin, target = self._export(tmp)
+                genuine = dd.load_dev_dataset(tmp, manifest_pin=pin)["EURUSD"]["M5"][0]["close"]
+                evil = self._same_size_tamper(target)
+                real = dd.hashlib.file_digest
+
+                def digest_then_swap(stream, name):
+                    result = real(stream, name)
+                    if Path(stream.name) == target:
+                        if mode == "rename":
+                            side = target.with_suffix(".evil")
+                            side.write_bytes(evil)
+                            os.replace(side, target)
+                        else:
+                            with open(target, "r+b") as handle:
+                                handle.write(evil)
+                    return result
+
+                with mock.patch.object(dd.hashlib, "file_digest", digest_then_swap):
+                    try:
+                        loaded = dd.load_dev_dataset(tmp, manifest_pin=pin)["EURUSD"]["M5"][0]["close"]
+                    except ValidationError as error:
+                        self.assertEqual(str(error), "development_file_hash_mismatch")
+                    else:
+                        self.assertEqual(loaded, genuine)
+
+    def test_schema_1_manifest_rejected_even_with_matching_pin(self):
+        import hashlib
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            self._export(tmp)
+            path = Path(tmp) / "manifest.json"
+            manifest = json.loads(path.read_bytes())
+            manifest["schema_version"] = 1
+            manifest.pop("candle_grid")
+            body = {k: v for k, v in manifest.items() if k != "manifest_sha256"}
+            manifest["manifest_sha256"] = dd.sha256_text(dd.canonical(body))
+            path.write_bytes(dd.frozen_manifest_bytes(manifest))
+            pin = hashlib.sha256(path.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValidationError, "development_manifest_metadata_invalid"):
+                dd.load_dev_dataset(tmp, manifest_pin=pin)
+            with self.assertRaisesRegex(ValidationError, "development_external_manifest_pin_required"):
+                dd.load_dev_dataset(tmp)

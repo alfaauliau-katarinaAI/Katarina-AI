@@ -402,13 +402,47 @@ def _freeze(broker, symbols, start, end, root, chunk_days, db, server, *, sample
     return manifest
 
 
+class _HashingReader(io.RawIOBase):
+    """Hashes exactly the bytes handed to the gzip parser (closes hash/parse TOCTOU)."""
+
+    def __init__(self, raw):
+        self._raw, self.digest, self.size = raw, hashlib.sha256(), 0
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        count = self._raw.readinto(buffer)
+        if count:
+            self.digest.update(memoryview(buffer)[:count])
+            self.size += count
+        return count
+
+    def drain(self):
+        while self.readinto(bytearray(1 << 16)):
+            pass
+
+
 def _iter_archive(path, record, start, end):
     if not path.is_file() or path.is_symlink():
         raise ValidationError("development_file_missing")
-    with path.open("rb") as source:
-        digest = hashlib.file_digest(source, "sha256").hexdigest()
-    if (path.stat().st_size != record["bytes"] or digest != record["sha256"]):
+    try:
+        source = path.open("rb")
+    except OSError as error:
+        raise ValidationError("development_file_missing") from error
+    with source:
+        yield from _iter_archive_stream(source, path, record, start, end)
+
+
+def _iter_archive_stream(source, path, record, start, end):
+    # Fail fast on the open handle, then parse from the same handle and re-hash
+    # the bytes actually parsed: a file swapped or rewritten after the first
+    # hash can neither be read by path nor pass the final digest.
+    digest = hashlib.file_digest(source, "sha256").hexdigest()
+    if (os.fstat(source.fileno()).st_size != record["bytes"] or digest != record["sha256"]):
         raise ValidationError("development_file_hash_mismatch")
+    source.seek(0)
+    consumed = _HashingReader(source)
     # A hash alone proves unchanged bytes, not correct broker timezone.
     evidence = record.get("clock_evidence")
     if (not isinstance(evidence, list) or not evidence
@@ -463,7 +497,8 @@ def _iter_archive(path, record, start, end):
     covered = start
     segment_index = 0
     try:
-        with gzip.open(path, "rt", encoding="ascii", newline="") as stream:
+        with gzip.GzipFile(fileobj=io.BufferedReader(consumed), mode="rb") as unzipped, \
+                io.TextIOWrapper(unzipped, encoding="ascii", newline="") as stream:
             reader = csv.DictReader(stream)
             if tuple(reader.fieldnames or ()) != CSV_FIELDS:
                 raise ValidationError("development_csv_header_invalid")
@@ -512,6 +547,12 @@ def _iter_archive(path, record, start, end):
         if isinstance(error, ValidationError):
             raise
         raise ValidationError("development_csv_invalid") from error
+    try:
+        consumed.drain()
+    except OSError as error:
+        raise ValidationError("development_csv_invalid") from error
+    if consumed.size != record["bytes"] or consumed.digest.hexdigest() != record["sha256"]:
+        raise ValidationError("development_file_hash_mismatch")
     consume_gaps(covered, end)
     if any(True for _ in gaps):
         raise ValidationError("development_gap_partition_invalid")
