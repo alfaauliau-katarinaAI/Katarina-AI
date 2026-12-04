@@ -383,6 +383,7 @@ def audit(
     *,
     since: datetime | None = None,
     dataset_dir: str | None = None,
+    manifest_pin: str | None = None,
     interval_seconds: int = 60,
     state_dir: str | Path | None = None,
 ) -> dict:
@@ -819,27 +820,14 @@ def audit(
             })
         else:
             try:
-                manifest_text = manifest_path.read_text(encoding="utf-8")
-                manifest_data = json.loads(manifest_text)
-                expected_sha = manifest_data.get("manifest_sha256")
-                body = {k: v for k, v in manifest_data.items() if k != "manifest_sha256"}
-                canonical_manifest = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-                calc_manifest_sha = hashlib.sha256(canonical_manifest.encode("utf-8")).hexdigest()
-
-                if calc_manifest_sha != expected_sha:
-                    findings.append({
-                        "check": "dataset_manifest_hash",
-                        "status": "BLOCKED",
-                        "reason": f"MANIFEST_HASH_MISMATCH_{calc_manifest_sha}_EXPECTED_{expected_sha}",
-                        "source": {"file": str(manifest_path), "sha256": calc_manifest_sha},
-                    })
-                else:
-                    findings.append({
-                        "check": "dataset_manifest_hash",
-                        "status": "PASS",
-                        "reason": None,
-                        "source": {"file": str(manifest_path), "sha256": calc_manifest_sha},
-                    })
+                from katarina.research.dev_dataset import _validated_manifest
+                _, manifest_data, _, _, _ = _validated_manifest(d_path, manifest_pin)
+                findings.append({
+                    "check": "dataset_manifest_hash",
+                    "status": "PASS",
+                    "reason": None,
+                    "source": {"file": str(manifest_path), "sha256": manifest_pin},
+                })
 
                 # Check files and clock_evidence in manifest
                 files = manifest_data.get("files", {})
@@ -910,7 +898,7 @@ def audit(
                 findings.append({
                     "check": "dataset_manifest_readable",
                     "status": "BLOCKED",
-                    "reason": f"MANIFEST_READ_ERROR_{type(exc).__name__}",
+                    "reason": f"MANIFEST_READ_ERROR_{exc}",
                     "source": {"file": str(manifest_path), "sha256": ""},
                 })
 

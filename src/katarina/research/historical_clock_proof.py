@@ -170,7 +170,7 @@ class HistoricalClockProofAdapter:
         _require(wp8["verified"] is True and wp8["shift_hours"] == self._shift
                  and wp8["source_sha256"] == self._binding["wp8_sha256"], "CLOCK_PROOF_WP8_CONFLICT")
         receipt = dict(self._binding, start_utc=start.isoformat(), end_utc=end.isoformat())
-        return dict(verified=True, shift_hours=self._shift, time_basis="INDEPENDENT_UTC",
+        return dict(verified=True, raw_exclusions=wp8["raw_exclusions"], shift_hours=self._shift, time_basis="INDEPENDENT_UTC",
                     source_sha256=digest(receipt), receipt=receipt)
 
     def export_m5_sample(self, out: Path, start: datetime, end: datetime) -> dict:

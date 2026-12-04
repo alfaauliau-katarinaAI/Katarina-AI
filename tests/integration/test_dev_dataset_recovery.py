@@ -1,4 +1,5 @@
 """WP8a restart, integrity and resource limits with isolated mock inputs."""
+from tests.unit.research._manifest_fixture import fixture_pin
 import hashlib
 import json
 import sqlite3
@@ -56,7 +57,7 @@ class RecoveryTests(unittest.TestCase):
         resumed = self.export()
         self.assertEqual(self.broker.calls.count(first), 1)
         self.assertEqual(resumed, self.export("clean"))
-        self.assertEqual(len(load_dev_dataset(self.root / "run")["EURUSD.vx"]["M5"]), 2)
+        self.assertEqual(len(load_dev_dataset(self.root / "run", manifest_pin=fixture_pin(self.root / "run"))["EURUSD.vx"]["M5"]), 2)
 
     def test_resume_rejects_substituted_input_or_cache(self):
         self.interrupt()
@@ -106,7 +107,7 @@ class RecoveryTests(unittest.TestCase):
             data["manifest_sha256"] = sha256_text(canonical(data))
             path.write_text(canonical(data))
             with self.subTest(key=key), self.assertRaisesRegex(ValidationError, reason):
-                load_dev_dataset(path.parent)
+                load_dev_dataset(path.parent, manifest_pin=fixture_pin(path.parent))
 
     def test_bounded_tick_loader(self):
         path = self.root / "ticks.csv"

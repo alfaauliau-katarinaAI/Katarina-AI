@@ -25,6 +25,7 @@ def main(argv=None) -> int:
     parser.add_argument("--output", help="Write the JSON report here")
     parser.add_argument("--require-pass", action="store_true", help="Exit 1 unless every criterion passes")
     parser.add_argument("--audit", action="store_true", help="Run WP14 read-only data evidence audit")
+    parser.add_argument("--manifest-sha256", help="External exact-byte pin for --dataset")
     parser.add_argument("--dataset", help="Optional path to WP8a development dataset directory")
     parser.add_argument("--breakdown", action="store_true",
                         help="Diagnostic failure breakdown by day/hour/symbol/market phase (never the verdict)")
@@ -57,7 +58,7 @@ def main(argv=None) -> int:
                 db,
                 datetime.now(timezone.utc),
                 since=since,
-                dataset_dir=args.dataset,
+                dataset_dir=args.dataset, manifest_pin=args.manifest_sha256,
                 interval_seconds=args.interval_seconds,
                 state_dir=args.state_dir,
             )

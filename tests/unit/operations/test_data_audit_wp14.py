@@ -1,4 +1,5 @@
 """Tests for WP14 read-only, deterministic data evidence auditor."""
+from tests.unit.research._manifest_fixture import fixture_pin
 import contextlib
 from datetime import datetime, timezone
 import hashlib
@@ -295,43 +296,16 @@ class TestDataAuditWP14(unittest.TestCase):
     def test_dev_dataset_manifest_and_clock_evidence(self):
         """Audit WP8a dataset manifest: file hash and clock_evidence verification."""
         dataset_dir = Path(self.temp_dir.name) / "dev_dataset"
-        dataset_dir.mkdir()
-        sym_dir = dataset_dir / "EURUSD"
-        sym_dir.mkdir()
-        csv_file = sym_dir / "M5.csv.gz"
-        csv_file.write_bytes(b"content")
-        csv_sha = hashlib.sha256(b"content").hexdigest()
+        from tests.unit.research.test_dev_dataset_wp8a import FakeBroker, DAY
+        from katarina.research.dev_dataset import export_dev_bars, DEV_CUTOFF_UTC
 
-        # Build valid manifest
-        manifest_data = {
-            "schema_version": 1,
-            "stage": "WP8A_DEVELOPMENT_ONLY",
-            "files": {
-                "EURUSD/M5.csv.gz": {
-                    "symbol": "EURUSD",
-                    "timeframe": "M5",
-                    "sha256": csv_sha,
-                    "clock_evidence": [
-                        {
-                            "start_utc": "2026-10-01T00:00:00+00:00",
-                            "end_utc": "2026-10-08T00:00:00+00:00",
-                            "shift_hours": 2,
-                            "time_basis": "INDEPENDENT_UTC",
-                            "source_sha256": "a" * 64,
-                        }
-                    ],
-                }
-            },
-        }
-        canonical_body = json.dumps(manifest_data, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
-        manifest_data["manifest_sha256"] = hashlib.sha256(canonical_body.encode("utf-8")).hexdigest()
-        (dataset_dir / "manifest.json").write_text(json.dumps(manifest_data), encoding="utf-8")
-
+        manifest_data = export_dev_bars(FakeBroker(), ["EURUSD"], out=dataset_dir,
+                                        start=DAY, end=DEV_CUTOFF_UTC)
         now = datetime(2026, 11, 2, 12, 0, tzinfo=timezone.utc)
         uri = self.db_path.resolve().as_uri() + "?mode=ro"
         with contextlib.closing(sqlite3.connect(uri, uri=True)) as ro_db:
             ro_db.execute("PRAGMA query_only = ON")
-            report = data_health.audit(ro_db, now, dataset_dir=str(dataset_dir))
+            report = data_health.audit(ro_db, now, dataset_dir=str(dataset_dir), manifest_pin=fixture_pin(dataset_dir))
 
         checks = {f["check"]: f for f in report["findings"] if f["check"].startswith("dataset_")}
         self.assertEqual(checks["dataset_manifest_hash"]["status"], "PASS")
@@ -347,9 +321,9 @@ class TestDataAuditWP14(unittest.TestCase):
 
         with contextlib.closing(sqlite3.connect(uri, uri=True)) as ro_db:
             ro_db.execute("PRAGMA query_only = ON")
-            tampered_report = data_health.audit(ro_db, now, dataset_dir=str(dataset_dir))
+            tampered_report = data_health.audit(ro_db, now, dataset_dir=str(dataset_dir), manifest_pin=fixture_pin(dataset_dir))
 
-        tampered_checks = {f["check"]: f for f in tampered_report["findings"] if f["check"].startswith("dataset_")}
+        tampered_checks = {f["check"]: f for f in tampered_report["findings"] if f["status"] == "BLOCKED" and f["check"].startswith("dataset_")}
         self.assertEqual(tampered_checks["dataset_clock_evidence"]["status"], "BLOCKED")
         self.assertIn("CLOCK_EVIDENCE_MISSING", tampered_checks["dataset_clock_evidence"]["reason"])
 

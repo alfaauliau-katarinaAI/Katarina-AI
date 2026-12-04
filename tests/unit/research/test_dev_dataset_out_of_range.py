@@ -1,6 +1,7 @@
 """A0-D2: MT5 answers a request before its local history window ("Max bars in chart") with the
 earliest stored bar instead of nothing. The exporter must not convert that bar with another
 chunk's clock shift; it reports the chunk as unavailable and keeps the holdout guard."""
+from tests.unit.research._manifest_fixture import fixture_pin
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -20,11 +21,13 @@ class MaxBarsBroker(FakeBroker):
         return 3 if utc < EU_STANDARD else 2
 
     def verified_historical_bar_shift(self, symbol, timeframe, start, end):
-        return dict(verified=True, time_basis="INDEPENDENT_UTC",
+        return dict(verified=True, raw_exclusions=[], symbol=symbol, timeframe=timeframe, time_basis="INDEPENDENT_UTC",
                     shift_hours=self.shift(start), source_sha256="d" * 64)
 
     def copy_rates_range(self, symbol, timeframe, start, end):
         server = FIRST + timedelta(hours=self.shift(FIRST))
+        seconds = FRAMES[timeframe]
+        server += timedelta(seconds=(-int(server.timestamp())) % seconds)
         low = max(start, server)
         if low >= end:
             return [bar(server)]
@@ -42,7 +45,7 @@ class OutOfRangeTests(unittest.TestCase):
             unavailable = [g for g in gaps if g["reason"] == "BROKER_RETURNED_OUT_OF_RANGE"]
             self.assertEqual([g["start_utc"][:10] for g in unavailable],
                              [f"2025-10-{d}" for d in range(20, 27)])
-            bars = load_dev_dataset(tmp)["EURUSD.vx"]["M5"]
+            bars = load_dev_dataset(tmp, manifest_pin=fixture_pin(tmp))["EURUSD.vx"]["M5"]
             self.assertEqual([b["time_utc"] for b in bars[:2]],
                              ["2025-10-27T00:00:00+00:00", "2025-10-27T00:05:00+00:00"])
             self.assertEqual(len({b["time_utc"] for b in bars}), len(bars))

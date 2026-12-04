@@ -272,6 +272,12 @@ class BarClockEvidenceAdapter:
         self._timeline = verified["timeline"]
         self._source_sha256 = verified["source_sha256"]
 
+    def historical_bar_segment_end(self, symbol, timeframe, start, end):
+        for segment in self._timeline:
+            if _utc_dt(segment["start_utc"]) <= start < _utc_dt(segment["end_utc"]):
+                return min(end, _utc_dt(segment["end_utc"]))
+        raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
+
     def verified_historical_bar_shift(self, symbol: str, timeframe: str, start: datetime | str, end: datetime | str) -> dict:
         start_dt = _utc_dt(start)
         end_dt = _utc_dt(end)
@@ -285,8 +291,33 @@ class BarClockEvidenceAdapter:
                     matched_shift = seg["shift_hours"]
                     break
 
+        exclusions = []
         if matched_shift is not None:
-            return dict(verified=True,
+            # WP8 timeline boundaries are day-resolution. It cannot attest the
+            # intraday change or distinguish repeated wall times on those dates.
+            for day in _dst_transition_dates(start_dt.year, end_dt.year):
+                following = day + timedelta(days=1)
+                if start_dt < following and day < end_dt:
+                    delta = matched_shift * 3600
+                    exclusions.append([int(day.timestamp()) + delta, int(following.timestamp()) + delta])
+        if matched_shift is not None and timeframe != "M5":
+            provider = getattr(self._broker, "verified_historical_bar_shift", None)
+            native = provider(symbol, timeframe, start, end) if callable(provider) else None
+            if (isinstance(native, dict) and native.get("verified") is True
+                    and (native.get("symbol"), native.get("timeframe")) == (symbol, timeframe)
+                    and native.get("time_basis") == "INDEPENDENT_UTC"
+                    and type(native.get("shift_hours")) is int and native["shift_hours"] == matched_shift
+                    and isinstance(native.get("source_sha256"), str) and HEX64.fullmatch(native["source_sha256"])
+                    and native["source_sha256"] != self._source_sha256
+                    and isinstance(native.get("raw_exclusions"), list)):
+                return {**native, "raw_exclusions": exclusions + native["raw_exclusions"],
+                        "wp8_source_sha256": self._source_sha256, "native_source_sha256": native["source_sha256"],
+                        "source_sha256": sha256_text(canonical(
+                    {"wp8": self._source_sha256, "native": native["source_sha256"],
+                     "symbol": symbol, "timeframe": timeframe}))}
+            return dict(verified=False, reason="NATIVE_TIMEFRAME_EVIDENCE_REQUIRED")
+        if matched_shift is not None:
+            return dict(verified=True, raw_exclusions=exclusions,
                         shift_hours=matched_shift,
                         time_basis="INDEPENDENT_UTC",
                         source_sha256=self._source_sha256)

@@ -296,3 +296,37 @@ manifest akhir di luar direktori dataset. Loader tick riset membatasi satu
 shard eager sampai 500.000 tick dan 128 MiB serta memeriksa digest byte CSV
 yang benar-benar diparse. Bukti clock tick, sesi dan biaya menggunakan
 kontrak tick/WP14 existing dan memerlukan sumber independen.
+
+### R3/N1 — kontrak sebelum regresi
+
+Schema 2 menyimpan OHLC native MT5, epoch open server asli, UTC open/close,
+timeframe, serta proof untuk interval bersangkutan. Satu candle lengkap
+memerlukan (UTC open + shift) pada grid timeframe server dan close eksklusif
+di dalam satu interval terbukti, termasuk pada cutoff. Exporter memotong
+kueri ke candle lengkap; sisa interval, sesi kosong dan batas DST menjadi
+gap eksplisit. Boundary hint hanya membatasi permintaan proof; offset berasal
+dari verifikasi simbol/timeframe/interval. Checkpoint mengikat versi dan grid.
+
+Konsumsi formal (stream, eager, simulator dan replay) memerlukan pin eksternal
+SHA-256 atas byte persis manifest.json dari channel independen Owner. Pin
+diperiksa sebelum parse, kemudian digest internal, proof, partisi gap dan hash
+arsip diperiksa. Schema 1 memerlukan ekspor ulang dari raw terverifikasi.
+Fixture sintetis menerbitkan pin uji sendiri. Simpan pin freeze di ledger
+terpisah; sidecar yang ikut dikirim dengan dataset tidak menetapkan trust.
+
+Provider shift per interval menyatakan raw_exclusions, daftar interval epoch
+server [awal,akhir) yang ambigu termasuk alias dari luar rentang permintaan.
+Daftar kosong mengesahkan keunikan mapping untuk scope itu. Exporter dan
+loader juga mendeteksi overlap dari segmen yang diberikan. Candle yang
+menyentuh fold dibuang. WP8c memiliki resolusi tanggal pada hari transisi;
+hari transisi tersebut dikecualikan. Untuk M15/H1/H4, wrapper WP8c meminta
+bukti native terpisah yang cocok pada simbol, timeframe dan offset. MT5 tanpa
+provider ini diblokir. E2 tetap hanya M5.
+
+CLI export mencetak manifest_file_sha256 untuk dipin oleh otoritas eksternal.
+Berikan nilai tepercaya sebagai --manifest-sha256 ke simulate_setups,
+replay_technical_signals atau check_stage0_health --audit --dataset.
+Untuk load_dev_dataset dan iter_dev_bars gunakan keyword manifest_pin.
+Digest manifest_sha256 internal tetap mengikat body sebelum field digest
+ditambahkan. Arsip lama harus diekspor ulang; mengganti nomor schema saja
+tidak menyediakan epoch raw dan bukti timeframe yang diperlukan.

@@ -11,6 +11,7 @@ broker connection on the operator's own machine. Never touches holdout data.
 """
 from __future__ import annotations
 
+import hashlib
 import argparse
 import json
 import sys
@@ -23,7 +24,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from katarina.intelligence.broker.observer_universe import load_universe  # noqa: E402
 from katarina.research.bar_clock_evidence import BarClockEvidenceAdapter, load_evidence_report  # noqa: E402
-from katarina.research.dev_dataset import export_dev_bars  # noqa: E402
+from katarina.research.dev_dataset import export_dev_bars, frozen_manifest_bytes  # noqa: E402
 from scripts.research.build_bar_clock_evidence import initialize_research_terminal, is_path_inside_repo  # noqa: E402
 from katarina.research.validation import ValidationError  # noqa: E402
 
@@ -57,7 +58,9 @@ def main(argv=None) -> int:
                                    out=args.out, chunk_days=args.chunk_days, resume=args.resume)
     finally:
         mt5.shutdown()
+    pin = hashlib.sha256(frozen_manifest_bytes(manifest)).hexdigest()
     print(json.dumps({"status": "FROZEN_DEVELOPMENT_ONLY",
+                      "manifest_file_sha256": pin,
                       "manifest_sha256": manifest["manifest_sha256"],
                       "symbols": manifest["symbols"],
                       "files": len(manifest["files"]),

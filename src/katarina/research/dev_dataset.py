@@ -5,6 +5,8 @@ nothing here sends orders, trains on holdout or promotes a strategy.
 """
 from __future__ import annotations
 
+from bisect import bisect_right
+from collections import Counter
 import csv
 import gzip
 import hashlib
@@ -27,7 +29,7 @@ MAX_MANIFEST_BYTES = 16 << 20
 MIN_SHIFT_HOURS = -12
 TIMEFRAMES = {"M5": 5, "M15": 15, "H1": 60, "H4": 240}
 CSV_FIELDS = ("time_utc", "open", "high", "low", "close",
-              "tick_volume", "spread", "real_volume", "closed_at_utc")
+              "tick_volume", "spread", "real_volume", "server_open_epoch", "closed_at_utc")
 _VALID_SYMBOL = re.compile(r"^[A-Za-z0-9_.#-]{1,40}$")
 
 
@@ -69,7 +71,8 @@ def _metadata(broker, symbol):
 
 def _row(rate, minutes, start, end, *, shift_hours=0):
     try:
-        epoch = int(rate["time"]) - shift_hours * 3600
+        nominal = operator.index(rate["time"])
+        epoch = nominal - shift_hours * 3600
         opened = datetime.fromtimestamp(epoch, timezone.utc)
     except (KeyError, ValueError, TypeError, OverflowError, OSError) as error:
         raise ValidationError("development_bar_time_invalid") from error
@@ -80,7 +83,7 @@ def _row(rate, minutes, start, end, *, shift_hours=0):
     closed = opened + timedelta(minutes=minutes)
     if closed > DEV_CUTOFF_UTC or closed > end:
         raise ValidationError("development_bar_not_closed")
-    if epoch % (minutes * 60):
+    if nominal % (minutes * 60):
         raise ValidationError("development_bar_time_unaligned")
     try:
         prices = tuple(float(rate[name]) for name in ("open", "high", "low", "close"))
@@ -95,14 +98,20 @@ def _row(rate, minutes, start, end, *, shift_hours=0):
             or min(volume, spread, real_volume) < 0):
         raise ValidationError("development_bar_values_invalid")
     return (opened.isoformat(), *(repr(x) for x in prices),
-            volume, spread, real_volume, closed.isoformat())
+            volume, spread, real_volume, nominal, closed.isoformat())
 
 
-def _chunk(broker, symbol, frame, minutes, cursor, upper, shift):
+def _chunk(broker, symbol, frame, minutes, cursor, upper, shift, folds):
     latest_safe_raw_open = DEV_CUTOFF_UTC.timestamp() + MIN_SHIFT_HOURS * 3600 - minutes * 60
     # Query using verified server-clock coordinates for this exact chunk.
     raw_start = cursor + timedelta(hours=shift)
     raw_end = upper + timedelta(hours=shift)
+    seconds = minutes * 60
+    raw_start = datetime.fromtimestamp(math.ceil(raw_start.timestamp() / seconds) * seconds, timezone.utc)
+    raw_end = datetime.fromtimestamp(math.floor(raw_end.timestamp() / seconds) * seconds, timezone.utc)
+    if raw_start >= raw_end:
+        yield None, (cursor.isoformat(), upper.isoformat(), "BROKER_PARTIAL_CANDLE")
+        return
     rows = broker.copy_rates_range(symbol, frame, raw_start, raw_end - timedelta(microseconds=1))
     if rows is None or len(rows) == 0:
         reason = "BROKER_HISTORY_UNAVAILABLE" if rows is None else "BROKER_SERVER_EMPTY"
@@ -123,6 +132,11 @@ def _chunk(broker, symbol, frame, minutes, cursor, upper, shift):
                 if nominal > latest_safe_raw_open:
                     raise ValidationError("holdout_data_forbidden")
                 continue
+            if nominal % seconds:
+                raise ValidationError("development_bar_time_unaligned")
+            if _intersects_fold(nominal, seconds, folds):
+                dedup[nominal] = None
+                continue
             row = _row(raw, minutes, cursor, upper, shift_hours=shift)
             if nominal in dedup and dedup[nominal] != row:
                 raise ValidationError("DEVELOPMENT_CONFLICTING_BAR")
@@ -133,6 +147,13 @@ def _chunk(broker, symbol, frame, minutes, cursor, upper, shift):
         covered = cursor.isoformat()
         for key in sorted(dedup):
             row = dedup[key]
+            if row is None:
+                opened = datetime.fromtimestamp(key - shift * 3600, timezone.utc)
+                if covered < opened.isoformat():
+                    yield None, (covered, opened.isoformat(), "BROKER_BAR_GAP")
+                covered = (opened + timedelta(seconds=seconds)).isoformat()
+                yield None, (opened.isoformat(), covered, "BROKER_CLOCK_FOLD")
+                continue
             if covered < row[0]:
                 yield None, (covered, row[0], "BROKER_BAR_GAP")
             yield row, None
@@ -147,59 +168,126 @@ def _check_server(broker, server: str) -> None:
         raise ValidationError("development_checkpoint_server_changed")
 
 
-def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidence, checkpoint=None,
-                disk_root: Path | None = None):
+def _raw_exclusions(proof):
+    spans = proof.get("raw_exclusions")
+    if (not isinstance(spans, list) or any(
+            not isinstance(pair, list) or len(pair) != 2 or not all(type(x) is int for x in pair)
+            or pair[0] >= pair[1] for pair in spans)):
+        raise ValidationError("development_raw_clock_coverage_unverified")
+    return spans
+
+
+def _segment(broker, symbol, timeframe, start, end):
+    provider = getattr(broker, "verified_historical_bar_shift", None)
+    if not callable(provider):
+        raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
+    proof = provider(symbol, timeframe, start, end)
+    if not isinstance(proof, dict):
+        raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
+    shift = proof.get("shift_hours")
+    if timeframe != "M5" and (proof.get("symbol"), proof.get("timeframe")) != (symbol, timeframe):
+        raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
+    evidence_hash = proof.get("source_sha256")
+    if (proof.get("verified") is not True
+            or proof.get("time_basis") != "INDEPENDENT_UTC"
+            or type(shift) is not int or not MIN_SHIFT_HOURS <= shift <= 14
+            or not isinstance(evidence_hash, str)
+            or re.fullmatch(r"[a-fA-F0-9]{64}", evidence_hash) is None):
+        raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
+    segment = dict(symbol=symbol, timeframe=timeframe, start_utc=start.isoformat(),
+                   end_utc=end.isoformat(), shift_hours=shift, time_basis="INDEPENDENT_UTC",
+                   source_sha256=evidence_hash, raw_exclusions=_raw_exclusions(proof))
+    for key in ("wp8_source_sha256", "native_source_sha256"):
+        if key in proof:
+            segment[key] = proof[key]
+    if "receipt" in proof:
+        if hashlib.sha256(canonical_json_bytes(proof["receipt"])).hexdigest() != evidence_hash:
+            raise ValidationError("CLOCK_PROOF_RECEIPT_INVALID")
+        segment["receipt"] = proof["receipt"]
+    return segment
+
+
+def _plan_segments(broker, symbol, timeframe, start, end, chunk_days, clock_evidence):
     minutes = TIMEFRAMES[timeframe]
-    frame = getattr(broker, "TIMEFRAME_" + timeframe, timeframe)
     cursor = start
     frame_seconds = minutes * 60
     proof_bytes = 0
     while cursor < end:
         upper = min(cursor + timedelta(days=chunk_days), end)
+        segment_end = getattr(broker, "historical_bar_segment_end", None)
+        if callable(segment_end):
+            limit = _utc(segment_end(symbol, timeframe, cursor, upper))
+            if not cursor < limit <= upper:
+                raise ValidationError("development_clock_coverage_invalid")
+            upper = limit
+        segment = _segment(broker, symbol, timeframe, cursor, upper)
         if upper < end:
-            # Keep whole UTC candles inside one proof interval even for unaligned starts.
-            boundary = math.floor(upper.timestamp() / frame_seconds) * frame_seconds
-            upper = datetime.fromtimestamp(boundary, timezone.utc)
-        # MT5 broker timestamps can be server-wall time (+2/+3 across DST).
-        # A trusted operator must supply INDEPENDENT UTC evidence per chunk.
-        # Matching broker ticks to broker bars alone cannot establish UTC.
-        evidence_fn = getattr(broker, "verified_historical_bar_shift", None)
-        if not callable(evidence_fn):
-            raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
-        proof = evidence_fn(symbol, timeframe, cursor, upper)
-        if not isinstance(proof, dict):
-            raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
-        shift = proof.get("shift_hours")
-        evidence_hash = proof.get("source_sha256")
-        if (proof.get("verified") is not True
-                or proof.get("time_basis") != "INDEPENDENT_UTC"
-                or type(shift) is not int or not MIN_SHIFT_HOURS <= shift <= 14
-                or not isinstance(evidence_hash, str)
-                or re.fullmatch(r"[a-fA-F0-9]{64}", evidence_hash) is None):
-            raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
-        clock_evidence.append(dict(start_utc=cursor.isoformat(),
-                                   end_utc=upper.isoformat(),
-                                   shift_hours=shift,
-                                   time_basis="INDEPENDENT_UTC",
-                                   source_sha256=evidence_hash))
-        if "receipt" in proof:
-            if hashlib.sha256(canonical_json_bytes(proof["receipt"])).hexdigest() != evidence_hash:
-                raise ValidationError("CLOCK_PROOF_RECEIPT_INVALID")
-            clock_evidence[-1]["receipt"] = proof["receipt"]
-        proof_bytes += len(canonical(clock_evidence[-1])) + 1
+            shift_seconds = segment["shift_hours"] * 3600
+            boundary = math.floor((upper.timestamp() + shift_seconds) / frame_seconds) * frame_seconds
+            aligned = datetime.fromtimestamp(boundary - shift_seconds, timezone.utc)
+            if cursor < aligned < upper:
+                upper = aligned
+                exact = _segment(broker, symbol, timeframe, cursor, upper)
+                if exact["shift_hours"] != segment["shift_hours"]:
+                    raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
+                segment = exact
+        proof_bytes += len(canonical(segment)) + 1
         if proof_bytes >= MAX_MANIFEST_BYTES:
             raise ValidationError("development_manifest_over_budget")
+        clock_evidence.append(segment)
+        cursor = upper
+
+
+def _folds(evidence):
+    """Raw intervals mapped to multiple UTC intervals by the verified segments."""
+    edges = Counter()
+    for seg in evidence:
+        delta = 3600 * seg["shift_hours"]
+        edges[_utc(seg["start_utc"]).timestamp() + delta] += 1
+        edges[_utc(seg["end_utc"]).timestamp() + delta] -= 1
+        # Include known aliases outside the request, even if only one side is requested.
+        for left, right in _raw_exclusions(seg):
+            edges[left] += 2
+            edges[right] -= 2
+    depth, starts, ends = 0, [], []
+    for stamp, change in sorted(edges.items()):
+        if depth < 2 <= depth + change:
+            starts.append(stamp)
+        if depth >= 2 > depth + change:
+            ends.append(stamp)
+        depth += change
+    return starts, ends
+
+
+def _intersects_fold(nominal, seconds, folds):
+    starts, ends = folds
+    index = bisect_right(ends, nominal)
+    return index < len(starts) and starts[index] < nominal + seconds
+
+
+def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidence, checkpoint=None,
+                disk_root: Path | None = None):
+    minutes = TIMEFRAMES[timeframe]
+    frame = getattr(broker, "TIMEFRAME_" + timeframe, timeframe)
+    _plan_segments(broker, symbol, timeframe, start, end, chunk_days, clock_evidence)
+    folds = _folds(clock_evidence)
+    fold_pin = sha256_text(canonical(folds))
+    for segment in clock_evidence:
+        cursor, upper = _utc(segment["start_utc"]), _utc(segment["end_utc"])
+        shift = segment["shift_hours"]
+        if _segment(broker, symbol, timeframe, cursor, upper) != segment:
+            raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
         if disk_root is not None:
             require_disk_budget(disk_root)
-        events = _chunk(broker, symbol, frame, minutes, cursor, upper, shift)
+        events = _chunk(broker, symbol, frame, minutes, cursor, upper, shift, folds)
         if checkpoint is not None:
             db, metadata, server = checkpoint
             confirm_source = partial(_check_server, broker, server)
             confirm_source()
             slot = f"{symbol}/{timeframe}/{cursor.isoformat()}"
-            events = chunk_events(db, slot, dict(metadata=metadata, proof=clock_evidence[-1]), events, confirm_source)
+            events = chunk_events(db, slot, dict(metadata=metadata, proof=segment, folds=fold_pin), events, confirm_source)
         yield from events
-        cursor = upper
+
 
 
 def _archive(broker, symbol, timeframe, start, end, root, chunk_days, metadata, checkpoint=None):
@@ -259,11 +347,15 @@ def export_dev_bars(broker, core, *, start, out, end=DEV_CUTOFF_UTC,
         server = getattr(account(), "server", None) if callable(account) else None
         if not isinstance(server, str) or not server.strip():
             raise ValidationError("development_checkpoint_server_missing")
-    identity = dict(start=start.isoformat(), end=end.isoformat(), symbols=symbols, chunk_days=chunk_days,
+    identity = dict(schema_version=2, candle_grid="MT5_SERVER_OPEN", start=start.isoformat(), end=end.isoformat(), symbols=symbols, chunk_days=chunk_days,
                     server=server, exporter_sha256=hashlib.sha256(Path(__file__).read_bytes().replace(
                         b"\r\n", b"\n")).hexdigest())
     with acquisition(root, identity, resume) as db:
         return _freeze(broker, symbols, start, end, root, chunk_days, db if resume else None, server)
+
+
+def frozen_manifest_bytes(manifest: dict) -> bytes:
+    return (canonical(manifest) + "\n").encode("ascii")
 
 
 def _freeze(broker, symbols, start, end, root, chunk_days, db, server, *, sample=False, before_publish=None):
@@ -284,7 +376,7 @@ def _freeze(broker, symbols, start, end, root, chunk_days, db, server, *, sample
             if db is not None:
                 for _ in _iter_archive(root / key, files[key], start, end):
                     pass
-    manifest = {"schema_version": 1, "stage": "A0_VERIFIED_M5_SAMPLE" if sample else "WP8A_DEVELOPMENT_ONLY",
+    manifest = {"schema_version": 2, "candle_grid": "MT5_SERVER_OPEN", "stage": "A0_VERIFIED_M5_SAMPLE" if sample else "WP8A_DEVELOPMENT_ONLY",
                 "development_start": start.isoformat(),
                 "development_end": end.isoformat(),
                 "cutoff_utc": DEV_CUTOFF_UTC.isoformat(),
@@ -295,7 +387,7 @@ def _freeze(broker, symbols, start, end, root, chunk_days, db, server, *, sample
     manifest["manifest_sha256"] = sha256_text(canonical(manifest))
     tmp = root / "manifest.tmp"
     try:
-        encoded = (canonical(manifest) + "\n").encode("ascii")
+        encoded = frozen_manifest_bytes(manifest)
         if len(encoded) > MAX_MANIFEST_BYTES:
             raise ValidationError("development_manifest_over_budget")
         # Source identity and trust may change while archives are written.
@@ -332,6 +424,8 @@ def _iter_archive(path, record, start, end):
     for segment in evidence:
         if not {"start_utc", "end_utc"} <= segment.keys() or _utc(segment["start_utc"]) != proof_cursor:
             raise ValidationError("development_clock_coverage_invalid")
+        if (segment.get("symbol"), segment.get("timeframe")) != (record["symbol"], record["timeframe"]):
+            raise ValidationError("development_clock_scope_invalid")
         next_cursor = _utc(segment["end_utc"])
         if not proof_cursor < next_cursor <= end:
             raise ValidationError("development_clock_coverage_invalid")
@@ -350,7 +444,7 @@ def _iter_archive(path, record, start, end):
         raise ValidationError("development_gap_partition_invalid")
     gaps = iter(record["gaps"])
     allowed = {"BROKER_HISTORY_UNAVAILABLE", "BROKER_SERVER_EMPTY", "BROKER_RETURNED_OUT_OF_RANGE",
-               "BROKER_BAR_GAP"}
+               "BROKER_BAR_GAP", "BROKER_PARTIAL_CANDLE", "BROKER_CLOCK_FOLD"}
 
     def consume_gaps(cursor: datetime, until: datetime) -> None:
         while cursor < until:
@@ -365,6 +459,7 @@ def _iter_archive(path, record, start, end):
         if cursor != until:
             raise ValidationError("development_gap_partition_invalid")
 
+    folds = _folds(evidence)
     covered = start
     segment_index = 0
     try:
@@ -384,19 +479,25 @@ def _iter_archive(path, record, start, end):
                     raise ValidationError("development_bar_outside_export_range")
                 if opened + timedelta(minutes=TIMEFRAMES[record["timeframe"]]) != closed:
                     raise ValidationError("development_bar_close_invalid")
-                original = {"time": int(opened.timestamp()), **{
+                while opened >= _utc(evidence[segment_index]["end_utc"]):
+                    segment_index += 1
+                if closed > _utc(evidence[segment_index]["end_utc"]):
+                    raise ValidationError("development_clock_coverage_invalid")
+                shift = evidence[segment_index]["shift_hours"]
+                nominal = int(item["server_open_epoch"])
+                if _intersects_fold(nominal, TIMEFRAMES[record["timeframe"]] * 60, folds):
+                    raise ValidationError("development_ambiguous_raw_time")
+                if nominal != int(opened.timestamp()) + shift * 3600:
+                    raise ValidationError("development_raw_time_mismatch")
+                original = {"time": nominal, **{
                     col: float(item[col]) for col in ("open", "high", "low", "close")},
                     **{col: int(item[col]) for col in ("tick_volume", "spread", "real_volume")}}
-                if _row(original, TIMEFRAMES[record["timeframe"]], start, end) is None:
+                if _row(original, TIMEFRAMES[record["timeframe"]], start, end, shift_hours=shift) is None:
                     raise ValidationError("development_bar_outside_export_range")
                 if previous is not None and opened <= previous:
                     raise ValidationError("DEVELOPMENT_BARS_NOT_MONOTONIC")
                 consume_gaps(covered, opened)
                 covered = closed
-                while opened >= _utc(evidence[segment_index]["end_utc"]):
-                    segment_index += 1
-                if closed > _utc(evidence[segment_index]["end_utc"]):
-                    raise ValidationError("development_clock_coverage_invalid")
                 count += 1
                 if count > record["bars"]:
                     raise ValidationError("development_file_row_count_mismatch")
@@ -423,20 +524,29 @@ def _read_archive(path, record, start, end):
     return list(_iter_archive(path, record, start, end))
 
 
-def _validated_manifest(path):
+def read_pinned_manifest(path, manifest_pin: str | None) -> dict:
+    if not isinstance(manifest_pin, str) or not re.fullmatch(r"[a-f0-9]{64}", manifest_pin):
+        raise ValidationError("development_external_manifest_pin_required")
     root = Path(path)
     try:
         with (root / "manifest.json").open("rb") as stream:
             data = stream.read(MAX_MANIFEST_BYTES + 1)
         if len(data) > MAX_MANIFEST_BYTES:
             raise ValidationError("development_manifest_over_budget")
-        manifest = json.loads(data)
+        if hashlib.sha256(data).hexdigest() != manifest_pin:
+            raise ValidationError("development_external_manifest_pin_mismatch")
+        return json.loads(data)
     except ValidationError:
         raise
     except (OSError, UnicodeError, ValueError) as error:
         raise ValidationError("development_manifest_unreadable") from error
+
+
+def _validated_manifest(path, manifest_pin):
+    root = Path(path)
+    manifest = read_pinned_manifest(root, manifest_pin)
     if (not isinstance(manifest, dict) or manifest.get("stage") != "WP8A_DEVELOPMENT_ONLY"
-            or manifest.get("schema_version") != 1 or manifest.get("live_execution_authorized") is not False):
+            or manifest.get("schema_version") != 2 or manifest.get("candle_grid") != "MT5_SERVER_OPEN" or manifest.get("live_execution_authorized") is not False):
         raise ValidationError("development_manifest_metadata_invalid")
     digest = manifest.get("manifest_sha256")
     body = {k: v for k, v in manifest.items() if k != "manifest_sha256"}
@@ -463,13 +573,13 @@ def _validated_manifest(path):
     return root, manifest, start, end, symbols
 
 
-def iter_dev_bars(path, symbol, timeframe):
+def iter_dev_bars(path, symbol, timeframe, *, manifest_pin=None):
     """Bounded-RAM reader for one development archive; consume FULL iterator.
 
     SHA-256 is checked before streaming. Final count and last-bar checks are
     performed at exhaustion, so prematurely stopping cannot certify a file.
     """
-    root, manifest, start, end, symbols = _validated_manifest(path)
+    root, manifest, start, end, symbols = _validated_manifest(path, manifest_pin)
     if symbol not in symbols or timeframe not in TIMEFRAMES:
         raise ValidationError("development_symbol_or_timeframe_invalid")
     key = symbol + "/" + timeframe + ".csv.gz"
@@ -477,7 +587,7 @@ def iter_dev_bars(path, symbol, timeframe):
     return _iter_archive(root / key, record, start, end)
 
 
-def load_dev_dataset(path, *, max_total_bars=100_000):
+def load_dev_dataset_with_manifest(path, *, manifest_pin=None, max_total_bars=100_000):
     """Eager offline loader with a 2GB-VPS memory guard.
 
     Large research datasets should instead use iter_dev_bars() per archive.
@@ -485,7 +595,7 @@ def load_dev_dataset(path, *, max_total_bars=100_000):
     """
     if type(max_total_bars) is not int or max_total_bars < 1:
         raise ValidationError("development_memory_budget_invalid")
-    root, manifest, start, end, symbols = _validated_manifest(path)
+    root, manifest, start, end, symbols = _validated_manifest(path, manifest_pin)
     total = sum(record["bars"] for record in manifest["files"].values())
     if total > max_total_bars:
         raise ValidationError("development_dataset_exceeds_memory_budget")
@@ -496,4 +606,8 @@ def load_dev_dataset(path, *, max_total_bars=100_000):
             key = symbol + "/" + timeframe + ".csv.gz"
             record = manifest["files"][key]
             output[symbol][timeframe] = _read_archive(root / key, record, start, end)
-    return output
+    return manifest, output
+
+def load_dev_dataset(path, *, manifest_pin=None, max_total_bars=100_000):
+    """Load frozen bars using an independently obtained exact-byte manifest pin."""
+    return load_dev_dataset_with_manifest(path, manifest_pin=manifest_pin, max_total_bars=max_total_bars)[1]

@@ -1,4 +1,5 @@
 """WP8b end-to-end offline *synthetic fixture*; NEVER real broker data evidence."""
+from tests.unit.research._manifest_fixture import fixture_pin
 import csv
 import gzip
 import hashlib
@@ -40,7 +41,7 @@ def synthetic_bars():
 def frozen_fixture(root, *, clock=True, bad_hash=False):
     """Test-only mock of verified archive SHAPE; evidence is explicitly synthetic."""
     root.mkdir(parents=True,exist_ok=True)
-    payload={"schema_version":1,"stage":"WP8A_DEVELOPMENT_ONLY",
+    payload={"schema_version":2,"candle_grid":"MT5_SERVER_OPEN","stage":"WP8A_DEVELOPMENT_ONLY",
              "development_start":(ZERO-timedelta(hours=4)).isoformat(),
              "development_end":(ZERO+timedelta(hours=1)).isoformat(),
              "cutoff_utc":DEV_CUTOFF_UTC.isoformat(),
@@ -54,7 +55,8 @@ def frozen_fixture(root, *, clock=True, bad_hash=False):
                 writer=csv.writer(stream,lineterminator="\n")
                 writer.writerow(CSV_FIELDS)
                 for r in rows:
-                    writer.writerow([r[k] for k in CSV_FIELDS])
+                    writer.writerow([int(datetime.fromisoformat(r["time_utc"]).timestamp())
+                                     if k == "server_open_epoch" else r[k] for k in CSV_FIELDS])
         data=buffer.getvalue()
         path.write_bytes(data)
         start, end = payload["development_start"], payload["development_end"]
@@ -66,7 +68,7 @@ def frozen_fixture(root, *, clock=True, bad_hash=False):
             covered = r["closed_at_utc"]
         if covered < end:
             gaps.append(dict(start_utc=covered, end_utc=end, reason="BROKER_BAR_GAP"))
-        proof=[{"time_basis":"INDEPENDENT_UTC","shift_hours":0, "start_utc":start, "end_utc":end,
+        proof=[{"raw_exclusions":[],"symbol":"XAUUSD","timeframe":tf,"time_basis":"INDEPENDENT_UTC","shift_hours":0, "start_utc":start, "end_utc":end,
                 "source_sha256":"a"*64}] if clock else []
         key="XAUUSD/"+tf+".csv.gz"
         payload["files"][key]={
@@ -102,7 +104,7 @@ class WP8bEndToEndSynthetic(unittest.TestCase):
             registry=HypothesisRegistry(workspace/"registry.jsonl")
             entry=register_setup(registry,hypothesis(),registered_utc=ZERO-timedelta(days=1))
             out=root/"trades.jsonl"
-            self.assertEqual(simulate_cli(["--dataset",str(source),"--workspace",str(workspace),
+            self.assertEqual(simulate_cli(["--dataset",str(source),"--manifest-sha256",fixture_pin(source),"--workspace",str(workspace),
                                            "--hypothesis",entry["hypothesis_id"],
                                            "--out",str(out)]),0)
             trades=[Trade.from_dict(json.loads(t)) for t in out.read_text().splitlines()]
@@ -127,10 +129,10 @@ class WP8bEndToEndSynthetic(unittest.TestCase):
             root=Path(tmp)
             frozen_fixture(root/"bad-hash",bad_hash=True)
             with self.assertRaisesRegex(ValidationError,"file_hash_mismatch"):
-                load_dev_dataset(root/"bad-hash")
+                load_dev_dataset(root/"bad-hash", manifest_pin=fixture_pin(root/"bad-hash"))
             frozen_fixture(root/"no-clock",clock=False)
             with self.assertRaisesRegex(ValidationError,"BROKER_BAR_CLOCK_NOT_VERIFIED"):
-                load_dev_dataset(root/"no-clock")
+                load_dev_dataset(root/"no-clock", manifest_pin=fixture_pin(root/"no-clock"))
 
 
 if __name__=="__main__":
