@@ -1,6 +1,6 @@
 # Historical Clock Validator V2 - spesifikasi A0
 
-Status: PROPOSED_FOR_INDEPENDENT_REVIEW, 4 Desember 2026 WIB. Scope: bar M5 development ValetaxIntl-Live2, bukan sertifikasi clock tick, sesi, biaya atau backtest. WP8c/d NFP existing tetap berlaku; tidak mengubah adapter, promotion lock, konfigurasi produksi atau kewenangan. Mandat A0: [roadmap](../ROADMAP.md), [#255](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/255), [#262](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/262). V2 harus direview sebelum menjadi sumber bukti resmi.
+Status: V2.3 READY teknis sebagai diagnostik offline (audit Claude dan review Yura pada baa9a7a1), paket staging menunggu audit gabungan. Formal UTC Gate tetap BLOCKED, 4 Desember 2026 WIB. Bagian V2.1/V2.2 di bawah merupakan riwayat metode, ketentuan V2.3 dan audit akhir yang berlaku. Scope: bar M5 development ValetaxIntl-Live2, bukan sertifikasi clock tick, sesi, biaya atau backtest. WP8c/d NFP existing tetap berlaku; tidak mengubah adapter, promotion lock, konfigurasi produksi atau kewenangan. Mandat A0: [roadmap](../ROADMAP.md), [#255](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/255), [#262](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/262). V2 harus direview sebelum menjadi sumber bukti resmi.
 
 ## Metode dan lineage
 
@@ -34,7 +34,7 @@ Data lama belum terakses melalui range API saat ini. Ini bukan bukti seluruh his
 
 CALENDAR_VERIFIED: PASS existing BLS calendar; NFP consensus still blocked. CROSSFEED_DIAGNOSTIC: 2026 selected samples PASS, 2025 selected late samples PASS. BROKER_M5_COVERAGE: BLOCKED (older history inaccessible in sampled queries, full seven-symbol coverage unproven). UTC_CLOCK_EVIDENCE: BLOCKED pending reviewed V2 and full scope. DEV_CUTOFF_SAFE: PASS for bounded samples only, full dataset NOT_TESTED. DATASET_SHA256: NOT_TESTED full dataset. READY_TO_BACKTEST: BLOCKED. No orders, no runtime deployment.
 
-Next single task: reviewer approves/revises V2 criteria, then offline implementation and verified scope mapping. Preserve old failed reports and all holdout/Owner gates.
+Next task: complete provenance and coverage for EURUSD DST discrimination and all seven symbols; preserve all failed reports, thresholds and holdout/Owner gates. Software review is separate from formal UTC evidence.
 
 ### Menjalankan diagnostik offline
 
@@ -150,3 +150,11 @@ sampel tetap sama. Perubahan hanya label dan isi report:
 
 Report yang dibuat sebelum perubahan ini tidak lolos `verify` pada HEAD baru (hash kode
 berubah) dan harus dibuat ulang dari plan yang sama.
+
+
+### Bukti final V2.3 sebelum integrasi staging
+
+- HEAD audit baa9a7a10acc9fda187df3c3480676598df51698: 35/35 tes VPS, CI 47236909047 sukses. Replay 28 sampel privat: 9 PASS, 19 ditolak; reason INSUFFICIENT_TRIMMED_SUPPORT mengganti lima label lama. SHA laporan 96632cf4156ee1eaf059b2756efa964b7a2178cf25ad2df69790d8049a99cd38.
+- Empat sampel XAU baru 11/12/17/18 Maret 2026 telah dipreregistrasi dan 4/4 PASS offset +2. Plan SHA 0a45c72d58e9cd6f6e9367dcd04b117f34c305f197a9f406226574c5c5b6f15c; report SHA 8bd9bbf78287c4f78fb96885a727580caf1d063b5b41ab5c6a48c35fd0fe8c8f.
+- Gabungan XAU 12 sampel PASS, 3288 observed/3271 informative, UNIQUE EU standard +2/DST +3, tingkat SAMPLE, tidak proof per timestamp dan tidak extrapolation. EUR satu sampel PASS, AMBIGUOUS. Total 13/32; bukan hasil kelulusan keseluruhan dataset. Batas skala 50000 ppm adalah kebijakan diagnostik fixture, bukan bukti biaya/kualitas ekonomi. Data tahun 2024/awal 2025, semua tujuh simbol, tick/session/cost/manifest tetap BLOCKED.
+- Rujukan [review Yura](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/322#issuecomment-7397287640). Data mentah tetap privat; tidak ada perubahan kode/threshold dari audit terakhir, holdout atau order. Audit gabungan staging tidak mengesahkan A0 atau mengizinkan deploy.

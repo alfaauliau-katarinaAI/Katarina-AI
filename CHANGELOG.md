@@ -1,8 +1,24 @@
 # Perubahan material Katarina AI
 
+## 2026-12-04 - Integrasi staging A0 untuk audit gabungan
+
+- Konsolidasi #319, #320, #321, #322 ke satu paket audit; tidak merge main, deploy, atau mengubah aturan Owner. Semua riwayat asal dipertahankan.
+- Historical Clock Validator V2.3: F1-F8 sudah diaudit; commit baa9a7a1, 35/35 tes VPS, CI 47236909047. Replay final 9/28; empat XAU tambahan 4/4 PASS. Gabungan 13/32 diagnostik (XAU 12, EUR 1); XAU UNIQUE EU +2/+3 hanya untuk sampel M5 teramati, EUR AMBIGUOUS. Formal UTC, data, tick, sesi, biaya dan backtest tetap BLOCKED.
+- Antrean integrasi serial dan audit sekali pada paket final mengikuti #262. Tidak mengubah algoritma atau threshold; sumber private tetap di VPS.
+
 ## 2026-12-04 - A0 Historical Clock Validator V2 specification
 
 - Proposal review V2 cross-feed with explicit raw range rejection, reference lineage, fixed correlation diagnostics, scope and no extrapolation. Evidence 2025 three late-date PASS and four older queries rejected; formal clock and dataset gates remain BLOCKED. No source/runtime changes, no orders.
+
+## 2026-12-04 — Roadmap Agentic Trading (mandat Owner)
+
+- Konsolidasikan antrean menjadi A0–A5, satu jalur agentic dari data trust, Time Machine, scanner, decision/risk, riset mandiri sampai kalibrasi dan trading terkendali. Bagian aturan tetap Owner dan prasyarat akun riil dipertahankan byte-for-byte secara teks; detail WP lama tersedia pada revisi Git yang ditautkan di ROADMAP.
+- Sinkronkan CLAUDE dan PROJECT_STATUS dengan bukti #255/#262: XAU 20/20 dan EURUSD 5/5 diagnostik, prototipe probabilitas sintetis 9/9 serta 10.000 jalur. Belum ada kelulusan formal V2, kalibrasi nyata, perubahan kode produksi, order, promosi atau otorisasi baru. PR #319 menjadi dependensi closeout, bukan waiver review.
+
+## 2026-12-03 — Penutupan formal Tahap 1
+
+- #318 squash-merged `52a721787891487af6f87238473521229da4a1f3` 17:52 WIB; review teknis Claude pada `d940bed6` PASS, CI pra-merge 47086685067 dan pasca-merge 47090432320 PASS. Owner menyetujui pengecualian approval akun berbeda khusus #318 (komentar 7375898728). Tahap 1 alat validasi resmi PASS 4/4; Level 0 dan LIVE OFF tetap.
+- Branch #317 `07c43d04297f04778452e5c60efd84dd2e61a82c`: seluruh perubahan roadmap terintegrasi melalui #318; didaftarkan untuk guarded cleanup, belum diklaim terhapus. #255 tetap DATA_BLOCKED.
 
 ## 2026-12-03 — Tahap 0 PASS (bukti operasional)
 

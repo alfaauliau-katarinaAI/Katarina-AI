@@ -1,6 +1,6 @@
 # Tahap 1 — Bukti acceptance teknis, 3 Desember 2026
 
-**Verdict teknis: PASS 4/4. Pengesahan formal: menunggu review/persetujuan Owner atas bukti.**  
+**Verdict: PASS resmi 4/4 — 3 Desember 2026.**
 Scope: alat Scientific Validation, bukan performa strategi, izin promosi, atau kewenangan trading. Acuan: [ROADMAP](../ROADMAP.md#tahap-1--validasi-ilmiah) dan [VALIDATION_PROTOCOL](VALIDATION_PROTOCOL.md). Tidak mengubah kriteria.
 
 ## Provenance
@@ -65,4 +65,11 @@ print(report())
 
 ## Batas dan handoff
 
-Tes memverifikasi alat validasi dan mekanisme akses yang ditetapkan kode, bukan jaminan filesystem tidak bisa diakses oleh operator. Data dan biaya aktual broker masih perlu dibuktikan (#255). Holdout 70 sel asli (13 Okt 2026–30 Apr 2027) tetap terkunci; fixture sintetis tidak dihitung sebagai forward. Belum ada perubahan kode, risiko, deployment, atau kewenangan Level 0. Setelah review/persetujuan atas laporan, catat kelulusan formal sesuai roadmap. Data broker dan Time Machine adalah pekerjaan berikutnya, bukan syarat tambahan yang disisipkan ke empat kriteria alat Stage 1.
+Tes memverifikasi alat validasi dan mekanisme akses yang ditetapkan kode, bukan jaminan filesystem tidak bisa diakses oleh operator. Data dan biaya aktual broker masih perlu dibuktikan (#255). Holdout 70 sel asli (13 Okt 2026–30 Apr 2027) tetap terkunci; fixture sintetis tidak dihitung sebagai forward. Belum ada perubahan kode, risiko, deployment, atau kewenangan Level 0. Pengesahan formal dicatat di bawah. Data broker dan Time Machine adalah pekerjaan berikutnya, bukan syarat tambahan yang disisipkan ke empat kriteria alat Stage 1.
+
+## Pengesahan formal
+
+- Review teknis Claude pada `d940bed66419700d0d25d0ff17a10e026e7a6b94`: PASS; 32 tes dan kedua hash fixture direproduksi, inkonsistensi P5 roadmap diperbaiki. Review GitHub COMMENTED, bukan APPROVED karena akun sama.
+- Owner menyetujui pengecualian khusus [PR #318](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/318#issuecomment-7375898728); tidak mengubah aturan approval umum.
+- [CI pra-merge 47086685067](https://github.com/alfaauliau-katarinaAI/Katarina-AI/actions/runs/47086685067) PASS; squash merge `52a721787891487af6f87238473521229da4a1f3` pada 3 Des 17:52:45 WIB; [CI main 47090432320](https://github.com/alfaauliau-katarinaAI/Katarina-AI/actions/runs/47090432320) Body/Ubuntu/Windows/KAT-CG-04 PASS. [Receipt manager #262](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/262#issuecomment-7376525804).
+- Status `STAGE1_PASS`; bukan promosi strategi atau izin kenaikan Level 0. Holdout asli tetap terkunci; LIVE OFF.
