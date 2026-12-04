@@ -158,3 +158,93 @@ berubah) dan harus dibuat ulang dari plan yang sama.
 - Empat sampel XAU baru 11/12/17/18 Maret 2026 telah dipreregistrasi dan 4/4 PASS offset +2. Plan SHA 0a45c72d58e9cd6f6e9367dcd04b117f34c305f197a9f406226574c5c5b6f15c; report SHA 8bd9bbf78287c4f78fb96885a727580caf1d063b5b41ab5c6a48c35fd0fe8c8f.
 - Gabungan XAU 12 sampel PASS, 3288 observed/3271 informative, UNIQUE EU standard +2/DST +3, tingkat SAMPLE, tidak proof per timestamp dan tidak extrapolation. EUR satu sampel PASS, AMBIGUOUS. Total 13/32; bukan hasil kelulusan keseluruhan dataset. Batas skala 50000 ppm adalah kebijakan diagnostik fixture, bukan bukti biaya/kualitas ekonomi. Data tahun 2024/awal 2025, semua tujuh simbol, tick/session/cost/manifest tetap BLOCKED.
 - Rujukan [review Yura](https://github.com/alfaauliau-katarinaAI/Katarina-AI/pull/322#issuecomment-7397287640). Data mentah tetap privat; tidak ada perubahan kode/threshold dari audit terakhir, holdout atau order. Audit gabungan staging tidak mengesahkan A0 atau mengizinkan deploy.
+
+## WP-A0-E2 — desain untuk persetujuan Yura
+
+**Status PROPOSED.** Keputusan yang diminta adalah persetujuan atas kontrak
+engineering E2. Persetujuan atas interval UTC aktual merupakan keputusan lain.
+Desain ini menempatkan bukti V2 sebagai pemeriksaan tambahan pada jalur
+WP8c/WP8d. Semua pengujian implementasi awal memakai paket privat sintetis dan
+mock broker. Metode V2.3 dan kriteria WP8c/WP8d tetap berlaku.
+
+### Batas kepercayaan dan input
+
+1. Operator menyediakan snapshot lokal read-only berisi plan, raw broker,
+   referensi dan report V2.3. Plan pin diperoleh independen dari paket.
+   Replay dengan historical_clock_v2.verify terhadap byte asli memeriksa
+   scope, kedua source hash, blob bila dipin, versi, hash kode/dependensi,
+   diagnostic PASS, hasil dan hash report. Review claim di dalam report
+   tidak membuktikan identitas. Hasil agregat tetap pada level sampel.
+2. Usulan otentikasi offline memakai commit Git bertanda tangan SSH yang
+   memuat record JSON canonical. Trust store lokal read-only disediakan
+   terpisah oleh Owner, dengan identitas, fingerprint public key dan peran
+   reviewer independen serta otoritas gerbang formal. Verifikasi signature
+   dengan allowed signers terpin, cocokkan principal dan fingerprint,
+   pin commit penuh serta path/blob record. Caller/paket tidak boleh
+   menentukan trust root. Kedua keputusan perlu signature dengan peran
+   dan identitas berbeda. Konfigurasi hilang atau revoked menutup gerbang.
+3. Record review mengikat identitas reviewer, keputusan APPROVED, versi
+   skema/metode, digest plan/report/input/dependensi dan tujuan riset.
+   Record formal mengikat digest record review, bukti interval independen
+   (misalnya dokumen broker berprovenance terverifikasi dengan batas berlaku
+   dan resolusi), digest bukti WP8c/d, server, simbol persis, timeframe M5,
+   satu offset integer dan batas UTC [start,end). Catat waktu penerbitan,
+   expiry, ID kebijakan dan pin keputusan aktif dari snapshot trust Owner.
+   Baca artefak bukti interval dan periksa pin; otoritas formal bertanggung
+   jawab memverifikasi makna dan kecukupan bukti itu untuk seluruh interval.
+   Sebuah approval atas grafik korelasi atau daftar timestamp observed
+   saja selalu tidak cukup. Semua hash record memakai canonical_json_bytes
+   dan SHA-256 existing; gunakan DEV_CUTOFF_UTC dan market_calendar existing.
+4. Threat model meliputi report/plan/raw substitusi, penandatangan yang
+   mendeklarasikan dirinya sendiri, replay keputusan dicabut/kedaluwarsa,
+   perubahan versi/dependensi, server/symbol alias, konflik DST atau
+   timeframe dan penyisipan scope tanpa bukti. Waktu verifikasi dan snapshot
+   trust harus berasal dari lingkungan verifier. Kompromi key/principal,
+   clock host atau trust store di luar pembuktian statistik dan perlu
+   ditangani Owner. Trust material/arsip asli berada di luar Git publik.
+
+### Kontrak konsumsi exporter
+
+Gunakan satu implementasi protokol
+`verified_historical_bar_shift(symbol, timeframe, start, end)` yang sudah ada.
+Jalur legacy menggunakan adapter WP8c/d existing. Untuk mode V2 yang dipilih
+eksplisit, verifikasi paket + kedua record terlebih dahulu; bungkus adapter
+existing sebagai pemeriksaan konjungtif. Sumber server harus berasal dari
+identitas broker/offline manifest terautentikasi yang diperiksa terhadap plan,
+kedua record dan permintaan. Untuk setiap permintaan:
+
+- Require exact server/symbol/M5, waktu UTC aware, start < end <= cutoff,
+  seluruh [start,end) dan waktu tutup bar di satu segmen formal yang berlaku.
+  Segmen harus tertaut ke sampel replay dalam scope dan offsetnya sesuai.
+  Coverage menyeluruh berasal dari bukti interval independen. Jangan membangun
+  interval dari min/max sampel, aturan EU/US atau mengisi celah antarsampel.
+- Tolak segmen ambigu, overlap, gap, batas perubahan offset dan permintaan
+  yang melintasi segmen. Proof WP8c/d untuk chunk persis yang sama juga harus
+  verified dan menyatakan offset yang sama. Mode V2 tidak fallback ke legacy
+  bila gagal. M15/H1/H4/tick ditolak dalam mode V2; jalur ekspor multi-frame
+  existing tidak boleh membekukan dataset parsial sebagai sukses. Panggilan
+  M5 terisolasi untuk tes memakai stream existing, tanpa pipeline kedua.
+- Sukses mengembalikan verified, shift_hours, INDEPENDENT_UTC dan source_sha256
+  atas receipt gabungan canonical yang menyimpan referensi ke semua digest,
+  scope, interval, offset dan keputusan. Persist receipt privat di samping
+  manifest agar verifier independen dapat menelusuri ulang rantai bukti.
+  Gagal mengembalikan verified=false dan reason terstruktur atau ValidationError
+  sebelum query/data write. Jangan menerbitkan proof dari boolean caller.
+- Verifikasi snapshot immutable sekali per paket untuk membatasi CPU/RAM;
+  recheck scope, waktu berlaku, snapshot revokasi dan WP8c/d tiap permintaan.
+  Perubahan pin atau trust snapshot membatalkan cache. Baca berbatas sebelum
+  parse; verifikasi dan konsumsi byte yang sama untuk mencegah TOCTOU.
+
+### Kriteria acceptance untuk implementasi setelah persetujuan
+
+Mock positif memerlukan kedua record sintetis yang ditandatangani trusted test
+keys independen, bukti interval persis, identitas sumber cocok, replay V2.3
+dan WP8c/d yang setuju. Check receipt dan hash reproducible pada as-of serta
+snapshot trust identik. Uji negatif wajib mencakup setiap substitusi di rantai
+hash, signature/key/role salah, satu identitas memegang kedua keputusan,
+record pending/expired/revoked, dependency drift, source/server/symbol/timeframe
+salah, offset conflict, hanya sampel PASS, gap, segmen tumpang tindih, DST,
+permintaan di luar cakupan, cutoff, tick/M15/H1/H4 dan kegagalan WP8c/d.
+Assert nol query broker ketika pemeriksaan awal gagal, tidak ada frozen manifest
+parsial, regresi WP8c/d/WP13 dan F1–F8 tetap lulus. Hasil sintetis tidak
+menerbitkan approval formal atau meluluskan dataset nyata.
