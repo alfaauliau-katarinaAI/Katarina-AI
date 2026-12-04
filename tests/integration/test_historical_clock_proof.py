@@ -13,7 +13,7 @@ from unittest.mock import Mock
 
 from katarina.persistence.canonical import canonical_json_bytes
 from katarina.research.bar_clock_evidence import DEFAULT_CALENDAR_PATH, build_evidence_report
-from katarina.research.dev_dataset import _archive
+from katarina.research.dev_dataset import load_dev_dataset
 from katarina.research.historical_clock_proof import HistoricalClockProofAdapter
 from katarina.research.historical_clock_v2 import diagnose, digest
 from katarina.research.validation import ValidationError
@@ -111,7 +111,14 @@ class SignedProofTests(unittest.TestCase):
         proof = broker.verified_historical_bar_shift("EURUSD.vx", "M5", self.start, self.end)
         self.assertEqual(proof["shift_hours"], 2)
         self.assertEqual(proof["source_sha256"], digest(proof["receipt"]))
-        rec = _archive(broker, "EURUSD.vx", "M5", self.start, self.end, self.root / "out", 1, {})
+        out = self.root / "out"
+        self.broker.symbol_info.return_value = SimpleNamespace(point=.01, trade_tick_size=.01,
+                                                              trade_contract_size=100.)
+        sample = broker.export_m5_sample(out, self.start, self.end)
+        self.assertFalse((out / "manifest.json").exists())
+        with self.assertRaises(ValidationError):
+            load_dev_dataset(out)
+        rec = sample["files"]["EURUSD.vx/M5.csv.gz"]
         self.assertEqual(rec["clock_evidence"][0]["receipt"], proof["receipt"])
         for tf in ("M15", "H1", "H4", "tick"):
             with self.assertRaisesRegex(ValidationError, "SCOPE"):
@@ -144,7 +151,7 @@ class SignedProofTests(unittest.TestCase):
                                      ("expires", self.start.isoformat(), "EXPIRED"),
                                      ("review_sha256", "0"*64, "BINDING"),
                                      ("end_utc", "2026-10-14T00:00:00Z", "INTERVAL"),
-                                     ("wp8_sha256", "0"*64, "WP8_BINDING")]:
+                                     ("segments", [], "SCHEMA"), ("wp8_sha256", "0"*64, "WP8_BINDING")]:
             self.sign("formal", dict(self.formal, **{field: value}))
             with self.subTest(field=field), self.assertRaisesRegex(ValidationError, reason):
                 self.load()

@@ -161,7 +161,7 @@ berubah) dan harus dibuat ulang dari plan yang sama.
 
 ## WP-A0-E2 — desain untuk persetujuan Yura
 
-**Status PROPOSED.** Keputusan yang diminta adalah persetujuan atas kontrak
+**Desain disetujui Yura pada revisi 3522ab5f untuk implementasi dan pengujian mock.** Keputusan yang diminta adalah persetujuan atas kontrak
 engineering E2. Persetujuan atas interval UTC aktual merupakan keputusan lain.
 Desain ini menempatkan bukti V2 sebagai pemeriksaan tambahan pada jalur
 WP8c/WP8d. Semua pengujian implementasi awal memakai paket privat sintetis dan
@@ -248,3 +248,51 @@ permintaan di luar cakupan, cutoff, tick/M15/H1/H4 dan kegagalan WP8c/d.
 Assert nol query broker ketika pemeriksaan awal gagal, tidak ada frozen manifest
 parsial, regresi WP8c/d/WP13 dan F1–F8 tetap lulus. Hasil sintetis tidak
 menerbitkan approval formal atau meluluskan dataset nyata.
+
+### Kontrak file dan pemakaian offline
+
+Composition root operator memasok direktori trust privat terpisah yang
+read-only bagi proses dan menggunakan checkout verifier immutable. active.json
+berisi id kebijakan serta objek review dan formal, masing-masing dengan
+commit penuh aktif, principal dan fingerprint SSH SHA256. allowed_signers
+adalah pemetaan OpenSSH. decisions adalah repository Git lokal yang
+dikelola Owner. Commit tiap peran menandatangani blob review.json atau
+formal.json dengan serialisasi canonical_json_bytes persis (tanpa newline).
+Perbarui snapshot aktif secara atomik untuk pencabutan/rotasi. Replay memakai
+waktu sistem UTC tepercaya. Kunci dan kebijakan produksi perlu disediakan
+dan dikelola oleh pihak berwenang sebelum penggunaan nyata.
+
+Paket privat berisi plan.json, report.json, broker.json, reference.json dan
+interval.evidence. Review memuat schema=1, role, principal, policy,
+purpose=A0_M5_DEVELOPMENT, decision=APPROVED, issued, expires, plan_sha256
+dan report_sha256. Record formal memiliki field umum yang sama, ditambah
+review_sha256, wp8_sha256, interval_sha256, server, symbol, timeframe,
+offset, start_utc, end_utc. Satu record formal menyatakan satu interval
+kontigu; otoritas bertanggung jawab atas validitas bukti independen di
+seluruh interval itu. Contoh lengkap yang membuat key uji ephemeral,
+menandatangani keputusan, melakukan replay, dan mengekspor sampel ada di
+[tes integrasi](../../tests/integration/test_historical_clock_proof.py).
+
+HistoricalClockProofAdapter(broker, trusted_root=..., packet=..., wp8_report=...)
+memverifikasi paket. export_m5_sample(out, start, end) menggunakan writer
+WP8a untuk membekukan artefak khusus sample-manifest.json beserta receipt.
+Loader dataset lengkap memerlukan manifest.json WP8a. CLI legacy tetap
+menggunakan WP8c/d dan pemeriksaan terminal riset existing.
+
+### Akuisisi development dan recovery
+
+Flag --resume pada exporter WP8a mengaktifkan checkpoint SQLite privat
+per chunk. Gunakan sejak percobaan pertama dan gunakan output serta plan
+yang sama saat restart. Lock penulis dilepas OS setelah crash. Kuota database
+768 MiB, cadangan disk 2 GiB + 8 MiB, batch 1–7 hari, serial satu kueri aktif,
+maksimum payload checkpoint 8 MiB dan manifest 16 MiB. Replay memeriksa ulang
+server, metadata, proof chunk, digest payload dan partisi interval sebelum
+manifest final diterbitkan. Arsip yang terputus dibangun ulang dari awal
+dengan chunk yang sudah dikomit; respons tanpa histori tetap tercatat sebagai
+gap. Direktori checkpoint wajib privat dan tepercaya: hash lokal mendeteksi
+kerusakan, sedangkan penggantian DB beserta seluruh digest memerlukan
+pengamanan filesystem dan backup independen. Untuk freeze resmi, pin SHA
+manifest akhir di luar direktori dataset. Loader tick riset membatasi satu
+shard eager sampai 500.000 tick dan 128 MiB serta memeriksa digest byte CSV
+yang benar-benar diparse. Bukti clock tick, sesi dan biaya menggunakan
+kontrak tick/WP14 existing dan memerlukan sumber independen.

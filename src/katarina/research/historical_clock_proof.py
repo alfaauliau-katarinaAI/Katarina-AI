@@ -12,7 +12,8 @@ from pathlib import Path
 from katarina.domain.market_calendar import is_eu_dst, is_us_dst
 from katarina.persistence.canonical import canonical_json_bytes
 from katarina.research.bar_clock_evidence import BarClockEvidenceAdapter, load_evidence_report
-from katarina.research.dev_dataset import DEV_CUTOFF_UTC
+from katarina.research.dev_checkpoint import acquisition
+from katarina.research.dev_dataset import DEV_CUTOFF_UTC, _freeze
 from katarina.research.historical_clock_v2 import Feed, Plan, _validate, digest, verify
 from katarina.research.validation import ValidationError, _utc
 
@@ -55,10 +56,15 @@ def _signed_record(root: Path, policy: dict, role: str) -> dict:
     _require(int(git("cat-file", "-s", obj)) <= RECORD_LIMIT, "CLOCK_PROOF_SIZE")
     contents = git("cat-file", "blob", obj)
     record = json.loads(contents)
+    common = {"schema", "role", "principal", "policy", "purpose", "decision", "issued", "expires"}
+    fields = ({"plan_sha256", "report_sha256"} if role == "review" else
+              {"server", "symbol", "timeframe", "offset", "start_utc", "end_utc", "wp8_sha256",
+               "review_sha256", "interval_sha256"})
+    _require(isinstance(record, dict) and set(record) == common | fields, "CLOCK_PROOF_SCHEMA")
     _require(contents == canonical_json_bytes(record), "CLOCK_PROOF_NONCANONICAL")
     _require(record["policy"] == policy["id"] and record["role"] == role
              and record["principal"] == entry["principal"] and record["decision"] == "APPROVED"
-             and record["purpose"] == "A0_M5_DEVELOPMENT" and record["schema"] == 1,
+             and record["purpose"] == "A0_M5_DEVELOPMENT" and type(record["schema"]) is int and record["schema"] == 1,
              "CLOCK_PROOF_APPROVAL")
     return record
 
@@ -157,6 +163,14 @@ class HistoricalClockProofAdapter:
         receipt = dict(self._binding, start_utc=start.isoformat(), end_utc=end.isoformat())
         return dict(verified=True, shift_hours=self._shift, time_basis="INDEPENDENT_UTC",
                     source_sha256=digest(receipt), receipt=receipt)
+
+    def export_m5_sample(self, out: Path, start: datetime, end: datetime) -> dict:
+        """Freeze only an approved M5 sample; full WP8a loaders require their own manifest."""
+        self.verified_historical_bar_shift(self._symbol, "M5", start, end)
+        _require(not out.is_symlink(), "CLOCK_PROOF_OUTPUT_PATH")
+        with acquisition(out, self._binding, False):
+            return _freeze(self, (self._symbol,), _utc(start), _utc(end), out, 1,
+                           None, self._server, sample=True)
 
     def __getattr__(self, name: str):
         return getattr(self._broker, name)

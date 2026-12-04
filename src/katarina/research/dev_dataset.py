@@ -17,9 +17,12 @@ import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from katarina.research.dev_checkpoint import acquisition, chunk_events
+from katarina.persistence.canonical import canonical_json_bytes
 from katarina.research.validation import ValidationError, _utc, canonical, sha256_text
 
 DEV_CUTOFF_UTC = datetime(2026, 10, 13, tzinfo=timezone.utc)
+MAX_MANIFEST_BYTES = 16 << 20
 MIN_SHIFT_HOURS = -12
 TIMEFRAMES = {"M5": 5, "M15": 15, "H1": 60, "H4": 240}
 CSV_FIELDS = ("time_utc", "open", "high", "low", "close",
@@ -38,7 +41,7 @@ def _range(start, end):
 
 def _symbols(core):
     if (not isinstance(core, (list, tuple)) or not core
-            or any(type(s) is not str or not _VALID_SYMBOL.fullmatch(s) for s in core)
+            or any(type(s) is not str or s in (".", "..") or not _VALID_SYMBOL.fullmatch(s) for s in core)
             or len(set(core)) != len(core) or len(core) > 17):
         raise ValidationError("development_symbols_invalid")
     return tuple(core)
@@ -89,12 +92,56 @@ def _row(rate, minutes, start, end, *, shift_hours=0):
             volume, spread, real_volume, closed.isoformat())
 
 
-def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidence):
+def _chunk(broker, symbol, frame, minutes, cursor, upper, shift):
+    latest_safe_raw_open = DEV_CUTOFF_UTC.timestamp() + MIN_SHIFT_HOURS * 3600 - minutes * 60
+    # Query using verified server-clock coordinates for this exact chunk.
+    raw_start = cursor + timedelta(hours=shift)
+    raw_end = upper + timedelta(hours=shift)
+    rows = broker.copy_rates_range(symbol, frame, raw_start, raw_end - timedelta(microseconds=1))
+    if rows is None or len(rows) == 0:
+        reason = "BROKER_HISTORY_UNAVAILABLE" if rows is None else "BROKER_SERVER_EMPTY"
+        yield None, (cursor.isoformat(), upper.isoformat(), reason)
+    else:
+        if len(rows) > 50000:
+            raise ValidationError("DEVELOPMENT_CHUNK_OVER_LIMIT")
+        dedup = {}
+        lower_epoch, upper_epoch = raw_start.timestamp(), raw_end.timestamp()
+        for raw in rows:
+            try:
+                nominal = operator.index(raw["time"])
+            except (KeyError, ValueError, TypeError, OverflowError) as error:
+                raise ValidationError("development_bar_time_invalid") from error
+            if not lower_epoch <= nominal < upper_epoch:
+                # Only the nominal open is known. Check the latest possible close
+                # across all supported offsets before discarding this stray.
+                if nominal > latest_safe_raw_open:
+                    raise ValidationError("holdout_data_forbidden")
+                continue
+            row = _row(raw, minutes, cursor, upper, shift_hours=shift)
+            if nominal in dedup and dedup[nominal] != row:
+                raise ValidationError("DEVELOPMENT_CONFLICTING_BAR")
+            dedup[nominal] = row
+
+        # Finish each chunk before advancing. Every emitted interval starts
+        # exactly where its predecessor ended, regardless of the next response.
+        covered = cursor.isoformat()
+        for key in sorted(dedup):
+            row = dedup[key]
+            if covered < row[0]:
+                yield None, (covered, row[0], "BROKER_BAR_GAP")
+            yield row, None
+            covered = row[-1]
+        if covered < upper.isoformat():
+            reason = "BROKER_BAR_GAP" if dedup else "BROKER_RETURNED_OUT_OF_RANGE"
+            yield None, (covered, upper.isoformat(), reason)
+
+
+def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidence, checkpoint=None):
     minutes = TIMEFRAMES[timeframe]
     frame = getattr(broker, "TIMEFRAME_" + timeframe, timeframe)
     cursor = start
     frame_seconds = minutes * 60
-    latest_safe_raw_open = DEV_CUTOFF_UTC.timestamp() + MIN_SHIFT_HOURS * 3600 - frame_seconds
+    proof_bytes = 0
     while cursor < end:
         upper = min(cursor + timedelta(days=chunk_days), end)
         if upper < end:
@@ -124,57 +171,30 @@ def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidenc
                                    time_basis="INDEPENDENT_UTC",
                                    source_sha256=evidence_hash))
         if "receipt" in proof:
-            from katarina.persistence.canonical import canonical_json_bytes
             if hashlib.sha256(canonical_json_bytes(proof["receipt"])).hexdigest() != evidence_hash:
                 raise ValidationError("CLOCK_PROOF_RECEIPT_INVALID")
             clock_evidence[-1]["receipt"] = proof["receipt"]
-        # Query using verified server-clock coordinates for this exact chunk.
-        raw_start = cursor + timedelta(hours=shift)
-        raw_end = upper + timedelta(hours=shift)
-        rows = broker.copy_rates_range(symbol, frame, raw_start, raw_end - timedelta(microseconds=1))
-        if rows is None or len(rows) == 0:
-            reason = "BROKER_HISTORY_UNAVAILABLE" if rows is None else "BROKER_SERVER_EMPTY"
-            yield None, (cursor.isoformat(), upper.isoformat(), reason)
-        else:
-            if len(rows) > 50000:
-                raise ValidationError("DEVELOPMENT_CHUNK_OVER_LIMIT")
-            dedup = {}
-            lower_epoch, upper_epoch = raw_start.timestamp(), raw_end.timestamp()
-            for raw in rows:
-                try:
-                    nominal = operator.index(raw["time"])
-                except (KeyError, ValueError, TypeError, OverflowError) as error:
-                    raise ValidationError("development_bar_time_invalid") from error
-                if not lower_epoch <= nominal < upper_epoch:
-                    # Only the nominal open is known. Check the latest possible close
-                    # across all supported offsets before discarding this stray.
-                    if nominal > latest_safe_raw_open:
-                        raise ValidationError("holdout_data_forbidden")
-                    continue
-                row = _row(raw, minutes, cursor, upper, shift_hours=shift)
-                if nominal in dedup and dedup[nominal] != row:
-                    raise ValidationError("DEVELOPMENT_CONFLICTING_BAR")
-                dedup[nominal] = row
-
-            # Finish each chunk before advancing. Every emitted interval starts
-            # exactly where its predecessor ended, regardless of the next response.
-            covered = cursor.isoformat()
-            for key in sorted(dedup):
-                row = dedup[key]
-                if covered < row[0]:
-                    yield None, (covered, row[0], "BROKER_BAR_GAP")
-                yield row, None
-                covered = row[-1]
-            if covered < upper.isoformat():
-                reason = "BROKER_BAR_GAP" if dedup else "BROKER_RETURNED_OUT_OF_RANGE"
-                yield None, (covered, upper.isoformat(), reason)
+        proof_bytes += len(canonical(clock_evidence[-1])) + 1
+        if proof_bytes >= MAX_MANIFEST_BYTES:
+            raise ValidationError("development_manifest_over_budget")
+        events = _chunk(broker, symbol, frame, minutes, cursor, upper, shift)
+        if checkpoint is not None:
+            db, root, metadata, server = checkpoint
+            if broker.account_info().server != server:
+                raise ValidationError("development_checkpoint_server_changed")
+            slot = f"{symbol}/{timeframe}/{cursor.isoformat()}"
+            events = chunk_events(db, root, slot, dict(metadata=metadata, proof=clock_evidence[-1]), events)
+        yield from events
         cursor = upper
 
 
-def _archive(broker, symbol, timeframe, start, end, root, chunk_days, metadata):
+def _archive(broker, symbol, timeframe, start, end, root, chunk_days, metadata, checkpoint=None):
     path = root / symbol / (timeframe + ".csv.gz")
+    if path.parent.is_symlink() or path.is_symlink() or path.with_suffix(".tmp").is_symlink():
+        raise ValidationError("development_archive_path_invalid")
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".tmp")
+    gap_bytes = 0
     count, first, last, gaps, clock_evidence = 0, None, None, [], []
     try:
         with temp.open("wb") as raw:
@@ -183,10 +203,13 @@ def _archive(broker, symbol, timeframe, start, end, root, chunk_days, metadata):
                     writer = csv.writer(text, lineterminator="\n")
                     writer.writerow(CSV_FIELDS)
                     for row, gap in _bar_stream(broker, symbol, timeframe,
-                                                start, end, chunk_days, clock_evidence):
+                                                start, end, chunk_days, clock_evidence, checkpoint):
                         if gap:
                             gaps.append(dict(start_utc=gap[0], end_utc=gap[1],
                                              reason=gap[2]))
+                            gap_bytes += len(canonical(gaps[-1])) + 1
+                            if gap_bytes >= MAX_MANIFEST_BYTES:
+                                raise ValidationError("development_manifest_over_budget")
                         if row:
                             writer.writerow(row)
                             count += 1
@@ -203,7 +226,7 @@ def _archive(broker, symbol, timeframe, start, end, root, chunk_days, metadata):
 
 
 def export_dev_bars(broker, core, *, start, out, end=DEV_CUTOFF_UTC,
-                    chunk_days: int = 7) -> dict:
+                    chunk_days: int = 7, resume: bool = False) -> dict:
     """Export closed development bars; source is injected and read-only.
 
     Each interval is bounded; missing periods are recorded and never filled.
@@ -216,24 +239,53 @@ def export_dev_bars(broker, core, *, start, out, end=DEV_CUTOFF_UTC,
     root = Path(out)
     if root.is_symlink() or (root / "manifest.json").exists():
         raise ValidationError("development_dataset_already_frozen")
+    server = None
+    if resume:
+        account = getattr(broker, "account_info", None)
+        server = getattr(account(), "server", None) if callable(account) else None
+        if not isinstance(server, str) or not server.strip():
+            raise ValidationError("development_checkpoint_server_missing")
+    identity = dict(start=start.isoformat(), end=end.isoformat(), symbols=symbols, chunk_days=chunk_days,
+                    server=server, exporter_sha256=hashlib.sha256(Path(__file__).read_bytes().replace(
+                        b"\r\n", b"\n")).hexdigest())
+    with acquisition(root, identity, resume) as db:
+        return _freeze(broker, symbols, start, end, root, chunk_days, db if resume else None, server)
+
+
+def _freeze(broker, symbols, start, end, root, chunk_days, db, server, *, sample=False):
+    frames = ("M5",) if sample else TIMEFRAMES
+    manifest_name = "sample-manifest.json" if sample else "manifest.json"
     files = {}
+    index_bytes = 0
     for symbol in symbols:
         metadata = _metadata(broker, symbol)
-        for timeframe in TIMEFRAMES:
+        for timeframe in frames:
             key = symbol + "/" + timeframe + ".csv.gz"
             files[key] = _archive(broker, symbol, timeframe,
-                                  start, end, root, chunk_days, metadata)
-    manifest = {"schema_version": 1, "stage": "WP8A_DEVELOPMENT_ONLY",
+                                  start, end, root, chunk_days, metadata,
+                                  (db, root, metadata, server) if db is not None else None)
+            index_bytes += len(canonical(files[key])) + len(key)
+            if index_bytes >= MAX_MANIFEST_BYTES:
+                raise ValidationError("development_manifest_over_budget")
+            if db is not None:
+                for _ in _iter_archive(root / key, files[key], start, end):
+                    pass
+    manifest = {"schema_version": 1, "stage": "A0_VERIFIED_M5_SAMPLE" if sample else "WP8A_DEVELOPMENT_ONLY",
                 "development_start": start.isoformat(),
                 "development_end": end.isoformat(),
                 "cutoff_utc": DEV_CUTOFF_UTC.isoformat(),
                 "symbols": list(symbols), "files": files,
                 "live_execution_authorized": False}
+    if server is not None:
+        manifest["broker_server"] = server
     manifest["manifest_sha256"] = sha256_text(canonical(manifest))
     tmp = root / "manifest.tmp"
     try:
-        tmp.write_text(canonical(manifest) + "\n", encoding="utf-8", newline="\n")
-        os.replace(tmp, root / "manifest.json")
+        encoded = (canonical(manifest) + "\n").encode("ascii")
+        if len(encoded) > MAX_MANIFEST_BYTES:
+            raise ValidationError("development_manifest_over_budget")
+        tmp.write_bytes(encoded)
+        os.replace(tmp, root / manifest_name)
     finally:
         tmp.unlink(missing_ok=True)
     return manifest
@@ -257,6 +309,45 @@ def _iter_archive(path, record, start, end):
                    for e in evidence if isinstance(e, dict))
             or any(not isinstance(e, dict) for e in evidence)):
         raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
+    proof_cursor = start
+    for segment in evidence:
+        if _utc(segment["start_utc"]) != proof_cursor:
+            raise ValidationError("development_clock_coverage_invalid")
+        next_cursor = _utc(segment["end_utc"])
+        if not proof_cursor < next_cursor <= end:
+            raise ValidationError("development_clock_coverage_invalid")
+        if "receipt" in segment:
+            receipt = segment["receipt"]
+            if (hashlib.sha256(canonical_json_bytes(receipt)).hexdigest() != segment["source_sha256"]
+                    or not isinstance(receipt, dict)
+                    or any(receipt.get(k) != segment[k] for k in ("start_utc", "end_utc"))
+                    or receipt.get("symbol") != record["symbol"] or receipt.get("timeframe") != record["timeframe"]
+                    or receipt.get("offset") != segment["shift_hours"]):
+                raise ValidationError("CLOCK_PROOF_RECEIPT_INVALID")
+        proof_cursor = next_cursor
+    if proof_cursor != end:
+        raise ValidationError("development_clock_coverage_invalid")
+    if not isinstance(record.get("gaps"), list):
+        raise ValidationError("development_gap_partition_invalid")
+    gaps = iter(record["gaps"])
+    allowed = {"BROKER_HISTORY_UNAVAILABLE", "BROKER_SERVER_EMPTY", "BROKER_RETURNED_OUT_OF_RANGE",
+               "BROKER_BAR_GAP"}
+
+    def consume_gaps(cursor: datetime, until: datetime) -> None:
+        while cursor < until:
+            gap = next(gaps, None)
+            if (not isinstance(gap, dict) or gap.get("reason") not in allowed
+                    or _utc(gap.get("start_utc")) != cursor):
+                raise ValidationError("development_gap_partition_invalid")
+            stop = _utc(gap.get("end_utc"))
+            if not cursor < stop <= until:
+                raise ValidationError("development_gap_partition_invalid")
+            cursor = stop
+        if cursor != until:
+            raise ValidationError("development_gap_partition_invalid")
+
+    covered = start
+    segment_index = 0
     try:
         with gzip.open(path, "rt", encoding="ascii", newline="") as stream:
             reader = csv.DictReader(stream)
@@ -279,6 +370,12 @@ def _iter_archive(path, record, start, end):
                     raise ValidationError("development_bar_outside_export_range")
                 if previous is not None and opened <= previous:
                     raise ValidationError("DEVELOPMENT_BARS_NOT_MONOTONIC")
+                consume_gaps(covered, opened)
+                covered = closed
+                while opened >= _utc(evidence[segment_index]["end_utc"]):
+                    segment_index += 1
+                if closed > _utc(evidence[segment_index]["end_utc"]):
+                    raise ValidationError("development_clock_coverage_invalid")
                 count += 1
                 if count > record["bars"]:
                     raise ValidationError("development_file_row_count_mismatch")
@@ -293,6 +390,9 @@ def _iter_archive(path, record, start, end):
         if isinstance(error, ValidationError):
             raise
         raise ValidationError("development_csv_invalid") from error
+    consume_gaps(covered, end)
+    if any(True for _ in gaps):
+        raise ValidationError("development_gap_partition_invalid")
     if (count != record["bars"]
             or first != record["first_utc"] or last != record["last_utc"]):
         raise ValidationError("development_file_row_count_mismatch")
@@ -305,9 +405,18 @@ def _read_archive(path, record, start, end):
 def _validated_manifest(path):
     root = Path(path)
     try:
-        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        with (root / "manifest.json").open("rb") as stream:
+            data = stream.read(MAX_MANIFEST_BYTES + 1)
+        if len(data) > MAX_MANIFEST_BYTES:
+            raise ValidationError("development_manifest_over_budget")
+        manifest = json.loads(data)
+    except ValidationError:
+        raise
     except (OSError, UnicodeError, ValueError) as error:
         raise ValidationError("development_manifest_unreadable") from error
+    if (not isinstance(manifest, dict) or manifest.get("stage") != "WP8A_DEVELOPMENT_ONLY"
+            or manifest.get("schema_version") != 1 or manifest.get("live_execution_authorized") is not False):
+        raise ValidationError("development_manifest_metadata_invalid")
     digest = manifest.get("manifest_sha256")
     body = {k: v for k, v in manifest.items() if k != "manifest_sha256"}
     if sha256_text(canonical(body)) != digest:
@@ -326,6 +435,10 @@ def _validated_manifest(path):
                 or record["symbol"] + "/" + record["timeframe"] + ".csv.gz" != key
                 or type(record.get("bars")) is not int or record["bars"] < 0):
             raise ValidationError("development_manifest_metadata_invalid")
+        for name in ("point", "trade_tick_size", "trade_contract_size"):
+            value = record.get(name)
+            if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+                raise ValidationError("broker_symbol_metadata_invalid")
     return root, manifest, start, end, symbols
 
 
