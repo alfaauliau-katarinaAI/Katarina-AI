@@ -1,5 +1,11 @@
 # Perubahan material Katarina AI
 
+## 2026-12-04 - Audit akhir engineering A0 (Claude): verifier SSH terisolasi dan recheck sebelum publish
+
+- `historical_clock_proof._signed_record` menjalankan Git tanpa konfigurasi global/sistem dan tanpa variabel `GIT_*`, dengan `gpg.ssh.program=ssh-keygen` terpin. Sebelumnya konfigurasi ambient (mis. `GIT_CONFIG_GLOBAL` atau `GIT_CONFIG_COUNT`) dapat memilih program verifikasi yang melaporkan status `G` palsu untuk commit yang ditandatangani kunci tak dipercaya.
+- `dev_dataset._freeze` menerima `before_publish`: sample A0 memeriksa ulang trust snapshot, expiry, server dan WP8 tepat sebelum `sample-manifest.json` terlihat; ekspor `--resume` memeriksa ulang server. Sebelumnya pencabutan setelah chunk terakhir tetap menerbitkan manifest.
+- Tes regresi `tests/integration/test_a0_qa_regressions.py`; harness tes proof menandatangani dengan `ssh-keygen` eksplisit agar hermetik. Tidak ada perubahan kontrak, threshold, trust model, observer, Risk Governor atau promotion lock.
+
 ## 2026-12-04 - Audit gabungan A0 (Claude): exporter dev menolak bar di luar rentang chunk
 
 - Akar masalah A0-D2: `common.ini` terminal MT5 VPS `MaxBars=100000`; `copy_rates_range` hanya melayani ~100.000 bar M5 terakhir per simbol dan menjawab permintaan sebelum jendela itu dengan satu bar tertua yang tersimpan (XAU 2025-07-08, EUR/GBP 2025-07-31). File history lokal 2024 tetap ada (`2024.hcc`). Bukan bukti histori broker 2024 hilang.

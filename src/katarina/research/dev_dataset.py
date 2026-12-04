@@ -266,7 +266,7 @@ def export_dev_bars(broker, core, *, start, out, end=DEV_CUTOFF_UTC,
         return _freeze(broker, symbols, start, end, root, chunk_days, db if resume else None, server)
 
 
-def _freeze(broker, symbols, start, end, root, chunk_days, db, server, *, sample=False):
+def _freeze(broker, symbols, start, end, root, chunk_days, db, server, *, sample=False, before_publish=None):
     frames = ("M5",) if sample else TIMEFRAMES
     manifest_name = "sample-manifest.json" if sample else "manifest.json"
     files = {}
@@ -298,6 +298,11 @@ def _freeze(broker, symbols, start, end, root, chunk_days, db, server, *, sample
         encoded = (canonical(manifest) + "\n").encode("ascii")
         if len(encoded) > MAX_MANIFEST_BYTES:
             raise ValidationError("development_manifest_over_budget")
+        # Source identity and trust may change while archives are written.
+        if db is not None:
+            _check_server(broker, server)
+        if before_publish is not None:
+            before_publish()
         tmp.write_bytes(encoded)
         os.replace(tmp, root / manifest_name)
     finally:

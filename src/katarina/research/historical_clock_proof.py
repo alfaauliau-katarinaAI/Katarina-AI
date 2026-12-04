@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -40,12 +41,20 @@ def _signed_record(root: Path, policy: dict, role: str) -> dict:
     _require(re.fullmatch("[a-f0-9]{40}", commit) is not None, "CLOCK_PROOF_COMMIT")
     # The repository, its Git configuration and signer store are Owner-controlled.
     # Packet paths or Git refs never select an authority, executable or revision.
+    # Ambient Git configuration (global/system files, GIT_* variables) must not
+    # either: otherwise any gpg.ssh.program could report a forged "G" status.
     def git(*args: str) -> bytes:
         try:
-            return subprocess.run(
-                ["git", "--no-replace-objects", "-C", str(root / "decisions"),
-                 "-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={root / 'allowed_signers'}",
-                 *args], capture_output=True, check=True, timeout=10).stdout
+            with tempfile.TemporaryDirectory() as isolated:
+                empty = Path(isolated) / "empty.gitconfig"
+                empty.write_bytes(b"")
+                env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+                env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(empty))
+                return subprocess.run(
+                    ["git", "--no-replace-objects", "-C", str(root / "decisions"),
+                     "-c", "gpg.format=ssh", "-c", "gpg.ssh.program=ssh-keygen",
+                     "-c", f"gpg.ssh.allowedSignersFile={root / 'allowed_signers'}",
+                     *args], capture_output=True, check=True, timeout=10, env=env).stdout
         except (OSError, subprocess.SubprocessError) as exc:
             raise ValidationError("CLOCK_PROOF_GIT") from exc
 
@@ -169,8 +178,10 @@ class HistoricalClockProofAdapter:
         self.verified_historical_bar_shift(self._symbol, "M5", start, end)
         _require(not out.is_symlink(), "CLOCK_PROOF_OUTPUT_PATH")
         with acquisition(out, self._binding, False):
+            # Re-check trust snapshot, expiry, server and WP8 just before the manifest becomes visible.
             return _freeze(self, (self._symbol,), _utc(start), _utc(end), out, 1,
-                           None, self._server, sample=True)
+                           None, self._server, sample=True,
+                           before_publish=lambda: self.verified_historical_bar_shift(self._symbol, "M5", start, end))
 
     @property
     def TIMEFRAME_M5(self):

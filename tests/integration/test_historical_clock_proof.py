@@ -97,7 +97,7 @@ class SignedProofTests(unittest.TestCase):
     def sign(self, role, record, signer=None):
         (self.repo / f"{role}.json").write_bytes(canonical_json_bytes(record))
         self.git("add", f"{role}.json")
-        self.git("-c", f"user.signingkey={self.root / (signer or role)}",
+        self.git("-c", "gpg.ssh.program=ssh-keygen", "-c", f"user.signingkey={self.root / (signer or role)}",
                  "commit", "-q", "--allow-empty", "-S", "-m", "test decision")
         self.policy[role]["commit"] = self.git("rev-parse", "HEAD")
         (self.trust / "active.json").write_bytes(canonical_json_bytes(self.policy))
