@@ -1636,14 +1636,14 @@
       "sha256": "df4d3719a9f67ea2a21c81eabad35b9cc08256ac37e49171e4420d787f4f1642"
     },
     "src/katarina/research/dev_checkpoint.py": {
-      "bytes": 3301,
-      "normalized_sha256": "318bab6cca752911d5618ead6bf8edd941e8730370c88e7e9cb94176f41b1767",
-      "sha256": "318bab6cca752911d5618ead6bf8edd941e8730370c88e7e9cb94176f41b1767"
+      "bytes": 3526,
+      "normalized_sha256": "cb9a120f3519451a85d8f4b8f9953fc96bce3a3770ead371adf3d0c28565a403",
+      "sha256": "cb9a120f3519451a85d8f4b8f9953fc96bce3a3770ead371adf3d0c28565a403"
     },
     "src/katarina/research/dev_dataset.py": {
-      "bytes": 24487,
-      "normalized_sha256": "d25f1a87305111392418d86bb9ac0ed0bc1d07b1059b942d247293037f989e95",
-      "sha256": "d25f1a87305111392418d86bb9ac0ed0bc1d07b1059b942d247293037f989e95"
+      "bytes": 25002,
+      "normalized_sha256": "ae8af79203f7b5306e56bd2aaeaedbdf492afe66ea8369047ce3b71795900c29",
+      "sha256": "ae8af79203f7b5306e56bd2aaeaedbdf492afe66ea8369047ce3b71795900c29"
     },
     "src/katarina/research/historical_clock_proof.py": {
       "bytes": 10748,

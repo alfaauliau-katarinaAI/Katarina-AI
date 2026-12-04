@@ -12,12 +12,13 @@ import io
 import json
 import math
 import os
+from functools import partial
 import operator
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from katarina.research.dev_checkpoint import acquisition, chunk_events
+from katarina.research.dev_checkpoint import acquisition, chunk_events, require_disk_budget
 from katarina.persistence.canonical import canonical_json_bytes
 from katarina.research.validation import ValidationError, _utc, canonical, sha256_text
 
@@ -141,7 +142,13 @@ def _chunk(broker, symbol, frame, minutes, cursor, upper, shift):
             yield None, (covered, upper.isoformat(), reason)
 
 
-def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidence, checkpoint=None):
+def _check_server(broker, server: str) -> None:
+    if getattr(broker.account_info(), "server", None) != server:
+        raise ValidationError("development_checkpoint_server_changed")
+
+
+def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidence, checkpoint=None,
+                disk_root: Path | None = None):
     minutes = TIMEFRAMES[timeframe]
     frame = getattr(broker, "TIMEFRAME_" + timeframe, timeframe)
     cursor = start
@@ -182,13 +189,15 @@ def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidenc
         proof_bytes += len(canonical(clock_evidence[-1])) + 1
         if proof_bytes >= MAX_MANIFEST_BYTES:
             raise ValidationError("development_manifest_over_budget")
+        if disk_root is not None:
+            require_disk_budget(disk_root)
         events = _chunk(broker, symbol, frame, minutes, cursor, upper, shift)
         if checkpoint is not None:
-            db, root, metadata, server = checkpoint
-            if broker.account_info().server != server:
-                raise ValidationError("development_checkpoint_server_changed")
+            db, metadata, server = checkpoint
+            confirm_source = partial(_check_server, broker, server)
+            confirm_source()
             slot = f"{symbol}/{timeframe}/{cursor.isoformat()}"
-            events = chunk_events(db, root, slot, dict(metadata=metadata, proof=clock_evidence[-1]), events)
+            events = chunk_events(db, slot, dict(metadata=metadata, proof=clock_evidence[-1]), events, confirm_source)
         yield from events
         cursor = upper
 
@@ -208,7 +217,7 @@ def _archive(broker, symbol, timeframe, start, end, root, chunk_days, metadata, 
                     writer = csv.writer(text, lineterminator="\n")
                     writer.writerow(CSV_FIELDS)
                     for row, gap in _bar_stream(broker, symbol, timeframe,
-                                                start, end, chunk_days, clock_evidence, checkpoint):
+                                                start, end, chunk_days, clock_evidence, checkpoint, root):
                         if gap:
                             gaps.append(dict(start_utc=gap[0], end_utc=gap[1],
                                              reason=gap[2]))
@@ -268,7 +277,7 @@ def _freeze(broker, symbols, start, end, root, chunk_days, db, server, *, sample
             key = symbol + "/" + timeframe + ".csv.gz"
             files[key] = _archive(broker, symbol, timeframe,
                                   start, end, root, chunk_days, metadata,
-                                  (db, root, metadata, server) if db is not None else None)
+                                  (db, metadata, server) if db is not None else None)
             index_bytes += len(canonical(files[key])) + len(key)
             if index_bytes >= MAX_MANIFEST_BYTES:
                 raise ValidationError("development_manifest_over_budget")
@@ -316,7 +325,7 @@ def _iter_archive(path, record, start, end):
         raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
     proof_cursor = start
     for segment in evidence:
-        if _utc(segment["start_utc"]) != proof_cursor:
+        if not {"start_utc", "end_utc"} <= segment.keys() or _utc(segment["start_utc"]) != proof_cursor:
             raise ValidationError("development_clock_coverage_invalid")
         next_cursor = _utc(segment["end_utc"])
         if not proof_cursor < next_cursor <= end:
@@ -362,6 +371,8 @@ def _iter_archive(path, record, start, end):
             for item in reader:
                 opened = _utc(item["time_utc"])
                 closed = _utc(item["closed_at_utc"])
+                if opened.microsecond or closed.microsecond:
+                    raise ValidationError("development_bar_time_unaligned")
                 if opened >= DEV_CUTOFF_UTC or closed > DEV_CUTOFF_UTC:
                     raise ValidationError("holdout_data_forbidden")
                 if not start <= opened < end:

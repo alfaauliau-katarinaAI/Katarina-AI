@@ -12,22 +12,30 @@ from katarina.intelligence.lab.research_capacity import MAX_DATABASE, MIN_FREE, 
 from katarina.research.validation import ValidationError, canonical, sha256_text
 
 
+def require_disk_budget(root: Path) -> None:
+    if shutil.disk_usage(root).free < MIN_FREE + WRITE_RESERVE:
+        raise ValidationError("development_checkpoint_disk_budget")
+
+
 @contextmanager
 def acquisition(root: Path, identity: dict, resume: bool):
     root.mkdir(parents=True, exist_ok=True)
+    require_disk_budget(root)
     path = root / ".acquisition.sqlite"
     if path.is_symlink():
         raise ValidationError("development_checkpoint_path_invalid")
     db = sqlite3.connect(path, timeout=0)
     try:
-        db.execute("pragma locking_mode=exclusive")
-        db.execute("pragma auto_vacuum=full")
-        page_size = db.execute("pragma page_size").fetchone()[0]
-        db.execute(f"pragma max_page_count={MAX_DATABASE // page_size}")
         try:
+            db.execute("pragma locking_mode=exclusive")
+            db.execute("pragma auto_vacuum=full")
+            page_size = db.execute("pragma page_size").fetchone()[0]
+            db.execute(f"pragma max_page_count={MAX_DATABASE // page_size}")
             db.execute("begin exclusive")
         except sqlite3.OperationalError as exc:
-            raise ValidationError("development_export_busy") from exc
+            if exc.sqlite_errorcode in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise ValidationError("development_export_busy") from exc
+            raise
         if any((root / name).exists() for name in ("manifest.json", "sample-manifest.json")):
             raise ValidationError("development_dataset_already_frozen")
         db.execute("create table if not exists plan (id integer primary key, pin text not null)")
@@ -47,10 +55,8 @@ def acquisition(root: Path, identity: dict, resume: bool):
         db.close()
 
 
-def chunk_events(db: sqlite3.Connection, root: Path, slot: str, binding: dict, events):
+def chunk_events(db: sqlite3.Connection, slot: str, binding: dict, events, confirm_source):
     """Cache only fully consumed chunks. Interrupted archives are rebuilt from the beginning."""
-    if shutil.disk_usage(root).free < MIN_FREE + WRITE_RESERVE:
-        raise ValidationError("development_checkpoint_disk_budget")
     pin = sha256_text(canonical(binding))
     hit = db.execute("select binding, sha, length(data) from chunks where slot=?", (slot,)).fetchone()
     if hit:
@@ -62,6 +68,7 @@ def chunk_events(db: sqlite3.Connection, root: Path, slot: str, binding: dict, e
         yield from json.loads(data)
         return
     rows = list(events)
+    confirm_source()
     data = canonical(rows).encode("ascii")
     if len(data) > WRITE_RESERVE:
         raise ValidationError("development_checkpoint_chunk_budget")

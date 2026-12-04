@@ -72,6 +72,21 @@ class RecoveryTests(unittest.TestCase):
             self.export()
         self.assertFalse((self.root / "run/manifest.json").exists())
 
+    def test_server_switch_and_concurrent_writer_fail_before_checkpoint_commit(self):
+        def switch(*args):
+            with self.assertRaisesRegex(ValidationError, "development_export_busy"):
+                self.export()
+            self.broker.server = "switched"
+            return []
+        self.broker.copy_rates_range = switch
+        with self.assertRaisesRegex(ValidationError, "server_changed"):
+            self.export()
+        db = sqlite3.connect(self.root / "run/.acquisition.sqlite")
+        try:
+            self.assertEqual(db.execute("select count(*) from chunks").fetchone(), (0,))
+        finally:
+            db.close()
+
     def test_low_disk_stops_before_query(self):
         with patch("katarina.research.dev_checkpoint.shutil.disk_usage", return_value=SimpleNamespace(free=1)):
             with self.assertRaisesRegex(ValidationError, "disk_budget"):

@@ -57,14 +57,23 @@ def frozen_fixture(root, *, clock=True, bad_hash=False):
                     writer.writerow([r[k] for k in CSV_FIELDS])
         data=buffer.getvalue()
         path.write_bytes(data)
-        proof=[{"time_basis":"INDEPENDENT_UTC","shift_hours":0,
+        start, end = payload["development_start"], payload["development_end"]
+        gaps = []
+        covered = start
+        for r in rows:
+            if covered < r["time_utc"]:
+                gaps.append(dict(start_utc=covered, end_utc=r["time_utc"], reason="BROKER_BAR_GAP"))
+            covered = r["closed_at_utc"]
+        if covered < end:
+            gaps.append(dict(start_utc=covered, end_utc=end, reason="BROKER_BAR_GAP"))
+        proof=[{"time_basis":"INDEPENDENT_UTC","shift_hours":0, "start_utc":start, "end_utc":end,
                 "source_sha256":"a"*64}] if clock else []
         key="XAUUSD/"+tf+".csv.gz"
         payload["files"][key]={
             "symbol":"XAUUSD","timeframe":tf,"bars":len(rows),
             "first_utc":rows[0]["time_utc"] if rows else None,
             "last_utc":rows[-1]["time_utc"] if rows else None,
-            "gaps":[],"clock_evidence":proof,"sha256":hashlib.sha256(data).hexdigest(),
+            "gaps":gaps,"clock_evidence":proof,"sha256":hashlib.sha256(data).hexdigest(),
             "bytes":len(data),"point":.01,"trade_tick_size":.01,"trade_contract_size":100.0}
     if bad_hash:
         payload["files"]["XAUUSD/M5.csv.gz"]["sha256"]="0"*64
