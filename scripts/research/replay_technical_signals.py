@@ -16,7 +16,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from katarina.research.dev_dataset import load_dev_dataset, _validated_manifest  # noqa: E402
+from katarina.research.dev_dataset import load_dev_dataset_with_manifest  # noqa: E402
 from katarina.research.validation import ValidationError, canonical, sha256_text  # noqa: E402
 from katarina.intelligence.cognition.market_decision_pipeline import (  # noqa: E402
     MarketDecisionPipeline, SensorCandle,
@@ -86,18 +86,20 @@ def main(argv=None):
     p.add_argument("--out", default="build/replay_technical_signals.json")
     p.add_argument("--max-cycles", type=int, default=1200)
     p.add_argument("--max-total-bars", type=int, default=100000)
+    p.add_argument("--manifest-sha256", required=True, help="Independent SHA-256 of exact frozen manifest bytes")
     args = p.parse_args(argv)
     source, out = Path(args.bars_dir).resolve(), Path(args.out).resolve()
     if out == source or source in out.parents or out.exists() or out.is_symlink():
         raise ValidationError("replay_output_must_be_new_outside_frozen_dataset")
-    _, manifest, _, _, _ = _validated_manifest(source)
-    data = load_dev_dataset(source, max_total_bars=args.max_total_bars)
+    manifest, data = load_dev_dataset_with_manifest(source, manifest_pin=args.manifest_sha256,
+                                                    max_total_bars=args.max_total_bars)
     results = [replay_symbol(
         data[symbol], symbol,
         point=manifest["files"][symbol + "/M5.csv.gz"]["point"],
         max_cycles=args.max_cycles)
         for symbol in sorted(data)]
     report = {"stage": "DEVELOPMENT_RESEARCH_ONLY",
+              "manifest_file_sha256": args.manifest_sha256,
               "method": "ORIGINAL_MARKET_DECISION_PIPELINE",
               "data_provenance": "WP8A_HASH_AND_INDEPENDENT_CLOCK_REQUIRED",
               "results": results, "live_execution_authorized": False}

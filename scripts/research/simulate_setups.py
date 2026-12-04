@@ -16,7 +16,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 
-from katarina.research.dev_dataset import load_dev_dataset, _validated_manifest
+from katarina.research.dev_dataset import load_dev_dataset_with_manifest
 from katarina.research.setups.simulator import simulate, trade_to_dict, validate_registration
 from katarina.research.validation import HypothesisRegistry, ValidationError, canonical
 
@@ -28,6 +28,7 @@ def main(argv=None):
     parser.add_argument("--hypothesis", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--max-total-bars", type=int, default=100_000)
+    parser.add_argument("--manifest-sha256", required=True, help="Independent SHA-256 of exact frozen manifest bytes")
     args = parser.parse_args(argv)
     dataset = Path(args.dataset).resolve()
     out = Path(args.out).resolve()
@@ -38,10 +39,10 @@ def main(argv=None):
     registry = HypothesisRegistry(Path(args.workspace) / "registry.jsonl")
     entry = validate_registration(registry, args.hypothesis)
     spec = entry["spec"]
-    root, manifest, _, _, symbols = _validated_manifest(dataset)
-    if spec["symbol"] not in symbols:
+    manifest, bars = load_dev_dataset_with_manifest(dataset, manifest_pin=args.manifest_sha256,
+                                                    max_total_bars=args.max_total_bars)
+    if spec["symbol"] not in bars:
         raise ValidationError("registered_symbol_not_in_dataset")
-    bars = load_dev_dataset(root, max_total_bars=args.max_total_bars)
     key = spec["symbol"] + "/M5.csv.gz"
     point = manifest["files"][key]["point"]
     trades = simulate(bars[spec["symbol"]], spec, args.hypothesis, point=point)
@@ -49,7 +50,7 @@ def main(argv=None):
     text = "".join(canonical(trade_to_dict(t)) + "\n" for t in trades)
     out.write_text(text, encoding="utf-8", newline="\n")
     print(json.dumps({"status": "DEVELOPMENT_RESEARCH_ONLY", "hypothesis_id": args.hypothesis,
-                      "dataset_sha256": manifest["manifest_sha256"], "trades": len(trades),
+                      "manifest_file_sha256": args.manifest_sha256, "dataset_sha256": manifest["manifest_sha256"], "trades": len(trades),
                       "out": str(out), "live_execution_authorized": False}, sort_keys=True))
     return 0
 

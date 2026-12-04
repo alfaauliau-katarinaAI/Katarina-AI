@@ -1,5 +1,41 @@
 # Perubahan material Katarina AI
 
+## 2026-12-04 - Audit R3/N1 (Claude): arsip dev diparse dari handle yang sama dengan yang di-hash
+
+- `dev_dataset._iter_archive` dulu meng-hash arsip lalu membukanya ulang lewat path; file yang ditukar (rename) atau ditulis ulang setelah hash, berukuran sama, diparse dengan harga berbeda walaupun pin manifest benar. Kini satu handle dipakai untuk hash awal dan parse, dan byte yang benar-benar diparse di-hash ulang sebelum iterator selesai (`development_file_hash_mismatch`).
+- Tes regresi swap/rewrite dan penolakan schema 1 di `tests/integration/test_a0_qa_regressions.py`. Tidak ada perubahan kontrak, threshold, observer, Risk Governor atau promotion lock.
+
+## 2026-12-04 - Audit akhir engineering A0 (Claude): verifier SSH terisolasi dan recheck sebelum publish
+
+- `historical_clock_proof._signed_record` menjalankan Git tanpa konfigurasi global/sistem dan tanpa variabel `GIT_*`, dengan `gpg.ssh.program=ssh-keygen` terpin. Sebelumnya konfigurasi ambient (mis. `GIT_CONFIG_GLOBAL` atau `GIT_CONFIG_COUNT`) dapat memilih program verifikasi yang melaporkan status `G` palsu untuk commit yang ditandatangani kunci tak dipercaya.
+- `dev_dataset._freeze` menerima `before_publish`: sample A0 memeriksa ulang trust snapshot, expiry, server dan WP8 tepat sebelum `sample-manifest.json` terlihat; ekspor `--resume` memeriksa ulang server. Sebelumnya pencabutan setelah chunk terakhir tetap menerbitkan manifest.
+- Tes regresi `tests/integration/test_a0_qa_regressions.py`; harness tes proof menandatangani dengan `ssh-keygen` eksplisit agar hermetik. Tidak ada perubahan kontrak, threshold, trust model, observer, Risk Governor atau promotion lock.
+
+## 2026-12-04 - Audit gabungan A0 (Claude): exporter dev menolak bar di luar rentang chunk
+
+- Akar masalah A0-D2: `common.ini` terminal MT5 VPS `MaxBars=100000`; `copy_rates_range` hanya melayani ~100.000 bar M5 terakhir per simbol dan menjawab permintaan sebelum jendela itu dengan satu bar tertua yang tersimpan (XAU 2025-07-08, EUR/GBP 2025-07-31). File history lokal 2024 tetap ada (`2024.hcc`). Bukan bukti histori broker 2024 hilang.
+- `research/dev_dataset._bar_stream` kini membuang baris yang jatuh di luar chunk yang diminta (setelah cek holdout) dan mencatat gap `BROKER_RETURNED_OUT_OF_RANGE`. Sebelumnya bar itu dikonversi memakai shift jam chunk lain; lintas DST menghasilkan error menyesatkan `development_bar_time_unaligned`. Tes regresi `test_dev_dataset_out_of_range.py`. Tidak ada perubahan threshold, observer, Risk Governor atau promotion lock.
+
+## 2026-12-04 - Integrasi staging A0 untuk audit gabungan
+
+- Konsolidasi #319, #320, #321, #322 ke satu paket audit; tidak merge main, deploy, atau mengubah aturan Owner. Semua riwayat asal dipertahankan.
+- Historical Clock Validator V2.3: F1-F8 sudah diaudit; commit baa9a7a1, 35/35 tes VPS, CI 47236909047. Replay final 9/28; empat XAU tambahan 4/4 PASS. Gabungan 13/32 diagnostik (XAU 12, EUR 1); XAU UNIQUE EU +2/+3 hanya untuk sampel M5 teramati, EUR AMBIGUOUS. Formal UTC, data, tick, sesi, biaya dan backtest tetap BLOCKED.
+- Antrean integrasi serial dan audit sekali pada paket final mengikuti #262. Tidak mengubah algoritma atau threshold; sumber private tetap di VPS.
+
+## 2026-12-04 - A0 Historical Clock Validator V2 specification
+
+- Proposal review V2 cross-feed with explicit raw range rejection, reference lineage, fixed correlation diagnostics, scope and no extrapolation. Evidence 2025 three late-date PASS and four older queries rejected; formal clock and dataset gates remain BLOCKED. No source/runtime changes, no orders.
+
+## 2026-12-04 — Roadmap Agentic Trading (mandat Owner)
+
+- Konsolidasikan antrean menjadi A0–A5, satu jalur agentic dari data trust, Time Machine, scanner, decision/risk, riset mandiri sampai kalibrasi dan trading terkendali. Bagian aturan tetap Owner dan prasyarat akun riil dipertahankan byte-for-byte secara teks; detail WP lama tersedia pada revisi Git yang ditautkan di ROADMAP.
+- Sinkronkan CLAUDE dan PROJECT_STATUS dengan bukti #255/#262: XAU 20/20 dan EURUSD 5/5 diagnostik, prototipe probabilitas sintetis 9/9 serta 10.000 jalur. Belum ada kelulusan formal V2, kalibrasi nyata, perubahan kode produksi, order, promosi atau otorisasi baru. PR #319 menjadi dependensi closeout, bukan waiver review.
+
+## 2026-12-03 — Penutupan formal Tahap 1
+
+- #318 squash-merged `52a721787891487af6f87238473521229da4a1f3` 17:52 WIB; review teknis Claude pada `d940bed6` PASS, CI pra-merge 47086685067 dan pasca-merge 47090432320 PASS. Owner menyetujui pengecualian approval akun berbeda khusus #318 (komentar 7375898728). Tahap 1 alat validasi resmi PASS 4/4; Level 0 dan LIVE OFF tetap.
+- Branch #317 `07c43d04297f04778452e5c60efd84dd2e61a82c`: seluruh perubahan roadmap terintegrasi melalui #318; didaftarkan untuk guarded cleanup, belum diklaim terhapus. #255 tetap DATA_BLOCKED.
+
 ## 2026-12-03 — Tahap 0 PASS (bukti operasional)
 
 - Validasi resmi VPS 07:30 WIB: 9/9, streak 10/10, 98,0658% (22.106/22.542), 105.315 rekonsiliasi cocok, 0 order. [Laporan](docs/maintenance/STAGE0_COMPLETION_20261203.md).

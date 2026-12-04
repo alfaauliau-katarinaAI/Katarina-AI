@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "description": "Branches reviewed file-by-file as redundant with main; guarded cleanup may delete them only while they still point at the recorded commit. Rationale: BRANCH_ARCHIVE_20261022.md and CODEBASE_AUDIT_20261110.md (branch audit 10 Nov 2026); satu tubuh 13 Nov 2026: handoff MT5 (#311), session probe (#310), claude-openai-mcp (server.js lama digantikan server.cjs di claude-vps-bridge; bundle di C:\\Katarina\\backups\\vps-cleanup-20261113) \u2014 CODEBASE_AUDIT_20261110.md \u00a78.",
+ "description": "Branches reviewed file-by-file as redundant with main; guarded cleanup may delete them only while they still point at the recorded commit. Rationale: BRANCH_ARCHIVE_20261022.md and CODEBASE_AUDIT_20261110.md (branch audit 10 Nov 2026); satu tubuh 13 Nov 2026: handoff MT5 (#311), session probe (#310), claude-openai-mcp (server.js lama digantikan server.cjs di claude-vps-bridge; bundle di C:\\Katarina\\backups\\vps-cleanup-20261113) \u2014 CODEBASE_AUDIT_20261110.md \u00a78; 3 Des 2026: #317 superseded oleh #318 (blok prioritas roadmap terintegrasi, perubahan status prospektif).",
  "branches": [
   {
    "name": "ccr-1758c3cd-9g5dcd",
@@ -81,6 +81,10 @@
   {
    "name": "claude-openai-mcp",
    "sha": "49d4d37062fd283dec052ab6143a4bd3017ff004"
+  },
+  {
+   "name": "yura/roadmap-time-machine-20261202",
+   "sha": "07c43d04297f04778452e5c60efd84dd2e61a82c"
   }
  ]
 }

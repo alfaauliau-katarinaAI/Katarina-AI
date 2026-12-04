@@ -201,9 +201,9 @@
       "sha256": "162d8a25b76e1ca42f8d0fd23e59e97b8d77dfcab5faf9acfaf12bfc25a91cdb"
     },
     "scripts/ai/check_stage0_health.py": {
-      "bytes": 4560,
-      "normalized_sha256": "a28aa24eac36b241d9bf0a8c565b0b3ccda2c7d8212441d75a30f24867a7e4fb",
-      "sha256": "a28aa24eac36b241d9bf0a8c565b0b3ccda2c7d8212441d75a30f24867a7e4fb"
+      "bytes": 4686,
+      "normalized_sha256": "5daf8a5b82c61c2d6212d63bd720261d19f9144ff58e2ef57f4ac61ef9759a07",
+      "sha256": "5daf8a5b82c61c2d6212d63bd720261d19f9144ff58e2ef57f4ac61ef9759a07"
     },
     "scripts/ai/diagnose_stage0_cutoff.py": {
       "bytes": 8722,
@@ -1216,9 +1216,9 @@
       "sha256": "98b7060ed496aa327c5aa740e17aaba00544ee92235d875ba3664ec5bda9dcc9"
     },
     "src/katarina/intelligence/operations/data_health.py": {
-      "bytes": 45632,
-      "normalized_sha256": "603b7cda41d25e3c1ca0fd9952305c7aca75bdaa07d69c948f14cb605923fdbf",
-      "sha256": "603b7cda41d25e3c1ca0fd9952305c7aca75bdaa07d69c948f14cb605923fdbf"
+      "bytes": 42591,
+      "normalized_sha256": "425599b50d38c807fc6618b4f3651ce6943788d14f441b140aaed54fabe80471",
+      "sha256": "425599b50d38c807fc6618b4f3651ce6943788d14f441b140aaed54fabe80471"
     },
     "src/katarina/intelligence/operations/file_housekeeping.py": {
       "bytes": 6717,
@@ -1616,9 +1616,9 @@
       "sha256": "eddf97452478afdbe86a635bcd79818468fe0638a851e215a26e25e8ca0f20da"
     },
     "src/katarina/research/bar_clock_evidence.py": {
-      "bytes": 23463,
-      "normalized_sha256": "8d26562d86f01a85207d705b584dd52c4638441d2a420c7eb63d5a47860b9e5c",
-      "sha256": "8d26562d86f01a85207d705b584dd52c4638441d2a420c7eb63d5a47860b9e5c"
+      "bytes": 25720,
+      "normalized_sha256": "131c814b7888f60b8e04bca047038725f4a1ab1be38efffc780b2bf9825c7ffe",
+      "sha256": "131c814b7888f60b8e04bca047038725f4a1ab1be38efffc780b2bf9825c7ffe"
     },
     "src/katarina/research/blocker_ladder.py": {
       "bytes": 7618,
@@ -1635,10 +1635,25 @@
       "normalized_sha256": "df4d3719a9f67ea2a21c81eabad35b9cc08256ac37e49171e4420d787f4f1642",
       "sha256": "df4d3719a9f67ea2a21c81eabad35b9cc08256ac37e49171e4420d787f4f1642"
     },
+    "src/katarina/research/dev_checkpoint.py": {
+      "bytes": 3526,
+      "normalized_sha256": "cb9a120f3519451a85d8f4b8f9953fc96bce3a3770ead371adf3d0c28565a403",
+      "sha256": "cb9a120f3519451a85d8f4b8f9953fc96bce3a3770ead371adf3d0c28565a403"
+    },
     "src/katarina/research/dev_dataset.py": {
-      "bytes": 17346,
-      "normalized_sha256": "c43f769b0f408c23eb038189d6d8c5018e788b748afb6288b61528c74b6e402c",
-      "sha256": "c43f769b0f408c23eb038189d6d8c5018e788b748afb6288b61528c74b6e402c"
+      "bytes": 32298,
+      "normalized_sha256": "1b7e3e0343e67b497d92113ed5ce750a0d6df12af0adc2cdcca56899b981cb44",
+      "sha256": "1b7e3e0343e67b497d92113ed5ce750a0d6df12af0adc2cdcca56899b981cb44"
+    },
+    "src/katarina/research/historical_clock_proof.py": {
+      "bytes": 11594,
+      "normalized_sha256": "563952962c4ecdbd88a3009bcf29d12ba2ddbbce09bacb93fbb3ad8513c7461b",
+      "sha256": "563952962c4ecdbd88a3009bcf29d12ba2ddbbce09bacb93fbb3ad8513c7461b"
+    },
+    "src/katarina/research/historical_clock_v2.py": {
+      "bytes": 21118,
+      "normalized_sha256": "e117e6badc535b1220f4bcc72456dd08532caa2e4d61f95db83db5c9b4ca6907",
+      "sha256": "e117e6badc535b1220f4bcc72456dd08532caa2e4d61f95db83db5c9b4ca6907"
     },
     "src/katarina/research/market_intelligence.py": {
       "bytes": 11271,
@@ -1721,9 +1736,9 @@
       "sha256": "f93e5ae235b478b45c99789b921db26bbc82ea910defa31ca63819baf4405a27"
     },
     "src/katarina/research/tick_replay/dataset.py": {
-      "bytes": 3942,
-      "normalized_sha256": "a3163596df7d50c2e15d4145b1fe8ef5966a41a7d0835e74a45f2f178f6e0e7e",
-      "sha256": "a3163596df7d50c2e15d4145b1fe8ef5966a41a7d0835e74a45f2f178f6e0e7e"
+      "bytes": 5212,
+      "normalized_sha256": "9d44e51e5adf29413ccded12aab5b8982b5e344f01445a7d952c63afcb1f58fc",
+      "sha256": "9d44e51e5adf29413ccded12aab5b8982b5e344f01445a7d952c63afcb1f58fc"
     },
     "src/katarina/research/tick_replay/engine.py": {
       "bytes": 25527,

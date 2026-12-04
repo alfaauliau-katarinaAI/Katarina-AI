@@ -32,6 +32,10 @@ class DummyBroker:
         self.TIMEFRAME_H1 = "H1"
         self.TIMEFRAME_H4 = "H4"
 
+    def verified_historical_bar_shift(self, symbol, timeframe, start, end):
+        return dict(symbol=symbol, timeframe=timeframe, raw_exclusions=[], verified=True, time_basis="INDEPENDENT_UTC",
+                    shift_hours=2, source_sha256="9" * 64)
+
     def symbol_info(self, symbol):
         class Info:
             point = 0.00001
@@ -248,6 +252,15 @@ class TestBarClockEvidence(unittest.TestCase):
         with self.assertRaises(ValidationError) as ctx:
             build_evidence_report(self.CAL, no_hash)
         self.assertEqual(str(ctx.exception), "EVIDENCE_SAMPLE_LINEAGE_MISSING")
+
+    def test_native_h4_requires_separate_timeframe_evidence(self):
+        broker = DummyBroker()
+        broker.verified_historical_bar_shift = None
+        adapter = BarClockEvidenceAdapter(broker, self._report())
+        bounds = ("2024-01-01T00:00:00Z", "2024-01-02T00:00:00Z")
+        self.assertTrue(adapter.verified_historical_bar_shift("EURUSD", "M5", *bounds)["verified"])
+        self.assertEqual(adapter.verified_historical_bar_shift("EURUSD", "H4", *bounds),
+                         dict(verified=False, reason="NATIVE_TIMEFRAME_EVIDENCE_REQUIRED"))
 
     def test_export_dev_bars_with_evidence_adapter(self):
         adapter = BarClockEvidenceAdapter(DummyBroker(), self._report())

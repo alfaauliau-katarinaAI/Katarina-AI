@@ -1,6 +1,7 @@
 """WP8a: closed development bars with frozen broker lineage, no holdout or orders."""
 from __future__ import annotations
 
+from tests.unit.research._manifest_fixture import fixture_pin
 import csv
 import gzip
 import json
@@ -34,7 +35,7 @@ class FakeBroker:
     def verified_historical_bar_shift(self, symbol, timeframe, start, end):
         # Fixture-only independent clock proof; production MT5 has no
         # such method and fails closed until external UTC proof is supplied.
-        return dict(verified=True, time_basis="INDEPENDENT_UTC",
+        return dict(verified=True, raw_exclusions=[], symbol=symbol, timeframe=timeframe, time_basis="INDEPENDENT_UTC",
                     shift_hours=0, source_sha256="a" * 64)
 
     def symbol_info(self, symbol):
@@ -64,16 +65,15 @@ class DevDatasetTests(unittest.TestCase):
     def test_server_shift_plus_three_is_converted_before_cutoff(self):
         class ShiftedBroker(FakeBroker):
             def verified_historical_bar_shift(self, symbol, timeframe, start, end):
-                return dict(verified=True, time_basis="INDEPENDENT_UTC",
+                return dict(verified=True, raw_exclusions=[], symbol=symbol, timeframe=timeframe, time_basis="INDEPENDENT_UTC",
                             shift_hours=3, source_sha256="b" * 64)
             def copy_rates_range(self, symbol, timeframe, start, end):
-                rows = super().copy_rates_range(symbol, timeframe, start, end)
-                return [{**row, "time":row["time"] + 3*3600} for row in rows]
+                return [bar(start), bar(start + timedelta(seconds=FRAMES[timeframe]))]
 
         with tempfile.TemporaryDirectory() as tmp:
             manifest = export_dev_bars(ShiftedBroker(), ("EURUSD.vx",),
                                        start=DAY, end=DAY + timedelta(days=1), out=tmp)
-            self.assertEqual(load_dev_dataset(tmp)["EURUSD.vx"]["M5"][0]["time_utc"],
+            self.assertEqual(load_dev_dataset(tmp, manifest_pin=fixture_pin(tmp))["EURUSD.vx"]["M5"][0]["time_utc"],
                              DAY.isoformat())
             proof = manifest["files"]["EURUSD.vx/M5.csv.gz"]["clock_evidence"]
             self.assertEqual(proof[0]["shift_hours"], 3)
@@ -83,11 +83,11 @@ class DevDatasetTests(unittest.TestCase):
         class DstBroker(FakeBroker):
             def verified_historical_bar_shift(self, symbol, timeframe, start, end):
                 shift = 3 if start.day == 25 else 2
-                return dict(verified=True, time_basis="INDEPENDENT_UTC",
+                return dict(verified=True, raw_exclusions=[], symbol=symbol, timeframe=timeframe, time_basis="INDEPENDENT_UTC",
                             shift_hours=shift, source_sha256="c" * 64)
             def copy_rates_range(self, symbol, timeframe, start, end):
                 seconds = FRAMES[timeframe]
-                return [bar(start), bar(start + timedelta(seconds=seconds))]
+                return [bar(start), bar(start + timedelta(seconds=seconds)), bar(start + timedelta(hours=8))]
 
         with tempfile.TemporaryDirectory() as tmp:
             manifest = export_dev_bars(
@@ -95,10 +95,11 @@ class DevDatasetTests(unittest.TestCase):
                 end=origin + timedelta(days=2), chunk_days=1, out=tmp)
             proof = manifest["files"]["EURUSD.vx/M5.csv.gz"]["clock_evidence"]
             self.assertEqual([row["shift_hours"] for row in proof], [3, 2])
-            bars = load_dev_dataset(tmp)["EURUSD.vx"]["M5"]
+            bars = load_dev_dataset(tmp, manifest_pin=fixture_pin(tmp))["EURUSD.vx"]["M5"]
             self.assertEqual(bars[0]["time_utc"], origin.isoformat())
-            self.assertEqual(bars[2]["time_utc"],
-                             (origin + timedelta(days=1)).isoformat())
+            self.assertEqual(bars[-1]["time_utc"],
+                             (origin + timedelta(days=1, hours=8)).isoformat())
+            self.assertIn("BROKER_CLOCK_FOLD", {g["reason"] for g in manifest["files"]["EURUSD.vx/M5.csv.gz"]["gaps"]})
 
     def test_unverified_proof_is_rejected(self):
         class BadProof(FakeBroker):
@@ -114,8 +115,8 @@ class DevDatasetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             export_dev_bars(FakeBroker(), ("EURUSD.vx",),
                             start=DAY, end=DAY + timedelta(days=1), out=tmp)
-            eager = load_dev_dataset(tmp)["EURUSD.vx"]["M5"]
-            stream = list(iter_dev_bars(tmp, "EURUSD.vx", "M5"))
+            eager = load_dev_dataset(tmp, manifest_pin=fixture_pin(tmp))["EURUSD.vx"]["M5"]
+            stream = list(iter_dev_bars(tmp, "EURUSD.vx", "M5", manifest_pin=fixture_pin(tmp)))
             self.assertEqual(eager, stream)
 
     def test_eager_limit_is_global_and_stream_remains_available(self):
@@ -125,10 +126,10 @@ class DevDatasetTests(unittest.TestCase):
             for bad_limit in (0, -3, True, 1.4, "100"):
                 with self.subTest(limit=bad_limit), self.assertRaisesRegex(
                         ValidationError, "development_memory_budget_invalid"):
-                    load_dev_dataset(tmp, max_total_bars=bad_limit)
+                    load_dev_dataset(tmp, manifest_pin=fixture_pin(tmp), max_total_bars=bad_limit)
             with self.assertRaisesRegex(ValidationError, "development_dataset_exceeds_memory_budget"):
-                load_dev_dataset(tmp, max_total_bars=7)  # 4 timeframes * 2 bars
-            self.assertEqual(len(list(iter_dev_bars(tmp, "EURUSD.vx", "M5"))), 2)
+                load_dev_dataset(tmp, manifest_pin=fixture_pin(tmp), max_total_bars=7)  # 4 timeframes * 2 bars
+            self.assertEqual(len(list(iter_dev_bars(tmp, "EURUSD.vx", "M5", manifest_pin=fixture_pin(tmp)))), 2)
 
     def test_streaming_reader_validates_archive_count_at_end(self):
         from katarina.research import validation as v
@@ -142,7 +143,7 @@ class DevDatasetTests(unittest.TestCase):
             manifest["manifest_sha256"] = v.sha256_text(v.canonical(manifest))
             p.write_text(v.canonical(manifest) + "\n", encoding="utf-8")
             with self.assertRaisesRegex(ValidationError, "development_file_row_count_mismatch"):
-                list(iter_dev_bars(tmp, "EURUSD.vx", "M5"))
+                list(iter_dev_bars(tmp, "EURUSD.vx", "M5", manifest_pin=fixture_pin(tmp)))
 
     def test_cutoff_is_rejected_at_export_even_if_broker_returns_future(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -172,7 +173,7 @@ class DevDatasetTests(unittest.TestCase):
             self.assertEqual(sorted(manifest["files"]), [
                 f"{s}/{t}.csv.gz" for s in ("EURUSD.vx", "XAUUSD.vx")
                 for t in sorted(FRAMES)])
-            dataset = load_dev_dataset(tmp)
+            dataset = load_dev_dataset(tmp, manifest_pin=fixture_pin(tmp))
             self.assertEqual(set(dataset), {"XAUUSD.vx", "EURUSD.vx"})
             self.assertEqual(len(dataset["EURUSD.vx"]["M5"]), 2)
             self.assertEqual(dataset["EURUSD.vx"]["M5"][0]["spread"], 12)
@@ -191,7 +192,7 @@ class DevDatasetTests(unittest.TestCase):
                 "start_utc": "2026-10-12T00:10:00+00:00",
                 "end_utc": "2026-10-13T00:00:00+00:00",
                 "reason": "BROKER_BAR_GAP"}, gaps)
-            self.assertEqual(len(load_dev_dataset(tmp)["EURUSD.vx"]["M5"]), 2)
+            self.assertEqual(len(load_dev_dataset(tmp, manifest_pin=fixture_pin(tmp))["EURUSD.vx"]["M5"]), 2)
 
     def test_same_broker_data_produces_identical_gzip_and_manifest_hash(self):
         with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
@@ -217,7 +218,7 @@ class DevDatasetTests(unittest.TestCase):
             with patch.object(Path, "read_bytes", reject_full_archive_read):
                 export_dev_bars(FakeBroker(), ("EURUSD.vx",), start=DAY,
                                 end=DAY + timedelta(days=1), out=tmp)
-                dataset = load_dev_dataset(tmp)
+                dataset = load_dev_dataset(tmp, manifest_pin=fixture_pin(tmp))
         self.assertEqual(len(dataset["EURUSD.vx"]["M5"]), 2)
 
     def test_tampered_file_or_manifest_is_rejected(self):
@@ -228,7 +229,7 @@ class DevDatasetTests(unittest.TestCase):
             file = root / "EURUSD.vx/M5.csv.gz"
             file.write_bytes(file.read_bytes() + b"bad")
             with self.assertRaises(ValidationError):
-                load_dev_dataset(root)
+                load_dev_dataset(root, manifest_pin=fixture_pin(root))
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             export_dev_bars(FakeBroker(), ("EURUSD.vx",), start=DAY,
@@ -238,7 +239,7 @@ class DevDatasetTests(unittest.TestCase):
             j["files"]["EURUSD.vx/M5.csv.gz"]["bars"] = 500
             path.write_text(json.dumps(j), encoding="utf-8")
             with self.assertRaises(ValidationError):
-                load_dev_dataset(root)
+                load_dev_dataset(root, manifest_pin=fixture_pin(root))
 
     def test_loader_rejects_holdout_bar_even_when_attacker_updates_both_hashes(self):
         from katarina.research import validation as v
@@ -270,7 +271,7 @@ class DevDatasetTests(unittest.TestCase):
             manifest["manifest_sha256"] = v.sha256_text(v.canonical(manifest))
             mpath.write_text(v.canonical(manifest) + "\n", encoding="utf-8")
             with self.assertRaisesRegex(ValidationError, "holdout_data_forbidden"):
-                load_dev_dataset(root)
+                load_dev_dataset(root, manifest_pin=fixture_pin(root))
 
 
 if __name__ == "__main__":

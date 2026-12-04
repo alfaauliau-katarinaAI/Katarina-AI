@@ -15,9 +15,10 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
 from pathlib import Path
 
-from .contract import (CostSpec, DatasetEvidence, ReplayInputError, SessionEvidence, SymbolContract, Tick,
+from .contract import (DEV_CUTOFF_MS, CostSpec, DatasetEvidence, ReplayInputError, SessionEvidence, SymbolContract, Tick,
                        validate_ticks)
 
 REQUIRED_COLUMNS = ("time_msc", "bid", "ask")
@@ -62,24 +63,49 @@ def load_manifest(path: Path):
     return dataset, contract, costs, sessions
 
 
-def load_ticks(path: Path, contract: SymbolContract, dataset: DatasetEvidence):
-    path = Path(path)
-    actual = file_sha256(path)
-    if actual != dataset.tick_file_sha256:
-        raise ReplayInputError("TICK_FILE_HASH_MISMATCH", f"{actual} != {dataset.tick_file_sha256}")
+def load_ticks(path: Path, contract: SymbolContract, dataset: DatasetEvidence, *, max_ticks: int = 500_000):
+    """Read one verified shard. Bound the eager replay list and hash the actual CSV bytes used."""
+    if type(max_ticks) is not int or not 0 < max_ticks <= 500_000:
+        raise ReplayInputError("TICK_MEMORY_BUDGET_INVALID")
+    if dataset.symbol != contract.symbol:
+        raise ReplayInputError("SYMBOL_MISMATCH")
     ticks = []
-    with path.open(newline="", encoding="utf-8") as handle:
-        reader = csv.DictReader(handle)
-        missing = [c for c in REQUIRED_COLUMNS if c not in (reader.fieldnames or [])]
-        if missing:
+    with Path(path).open("rb") as source:
+        if os.fstat(source.fileno()).st_size > 128 * 1024**2:
+            raise ReplayInputError("TICK_SHARD_TOO_LARGE")
+        if hashlib.file_digest(source, "sha256").hexdigest() != dataset.tick_file_sha256:
+            raise ReplayInputError("TICK_FILE_HASH_MISMATCH", str(path))
+        source.seek(0)
+        consumed = hashlib.sha256()
+
+        def lines():
+            for raw in iter(lambda: source.readline(65537), b""):
+                if len(raw) > 65536:
+                    raise ReplayInputError("TICK_ROW_TOO_LARGE")
+                consumed.update(raw)
+                yield raw.decode("utf-8")
+
+        reader = csv.DictReader(lines())
+        fields = reader.fieldnames or []
+        missing = [c for c in REQUIRED_COLUMNS if c not in fields]
+        if missing or len(fields) != len(set(fields)):
             raise ReplayInputError("TICK_FILE_COLUMNS_MISSING", ",".join(missing))
         for line, row in enumerate(reader, start=2):
+            if len(ticks) >= max_ticks:
+                raise ReplayInputError("TICK_MEMORY_BUDGET_EXCEEDED")
             try:
                 time_ms = int(row["time_msc"])
-                bid, ask = float(row["bid"]), float(row["ask"])
-            except (TypeError, ValueError) as exc:
-                raise ReplayInputError("TICK_ROW_INVALID", f"line {line}: {exc}") from exc
-            ticks.append(Tick(len(ticks), time_ms, contract.to_ticks(bid), contract.to_ticks(ask)))
+                if time_ms >= DEV_CUTOFF_MS:
+                    raise ReplayInputError("HOLDOUT_DATA_FORBIDDEN")
+                bid = contract.to_ticks(float(row["bid"]))
+                ask = contract.to_ticks(float(row["ask"]))
+            except ReplayInputError:
+                raise
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ReplayInputError("TICK_ROW_INVALID", f"line {line}") from exc
+            ticks.append(Tick(len(ticks), time_ms, bid, ask))
+        if consumed.hexdigest() != dataset.tick_file_sha256:
+            raise ReplayInputError("TICK_FILE_HASH_MISMATCH", str(path))
     return validate_ticks(ticks, contract)
 
 
