@@ -12,6 +12,7 @@ import io
 import json
 import math
 import os
+import operator
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -19,6 +20,7 @@ from pathlib import Path
 from katarina.research.validation import ValidationError, _utc, canonical, sha256_text
 
 DEV_CUTOFF_UTC = datetime(2026, 10, 13, tzinfo=timezone.utc)
+MIN_SHIFT_HOURS = -12
 TIMEFRAMES = {"M5": 5, "M15": 15, "H1": 60, "H4": 240}
 CSV_FIELDS = ("time_utc", "open", "high", "low", "close",
               "tick_volume", "spread", "real_volume", "closed_at_utc")
@@ -91,10 +93,14 @@ def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidenc
     minutes = TIMEFRAMES[timeframe]
     frame = getattr(broker, "TIMEFRAME_" + timeframe, timeframe)
     cursor = start
-    previous = None
-    missing_until = start
+    frame_seconds = minutes * 60
+    latest_safe_raw_open = DEV_CUTOFF_UTC.timestamp() + MIN_SHIFT_HOURS * 3600 - frame_seconds
     while cursor < end:
         upper = min(cursor + timedelta(days=chunk_days), end)
+        if upper < end:
+            # Keep whole UTC candles inside one proof interval even for unaligned starts.
+            boundary = math.floor(upper.timestamp() / frame_seconds) * frame_seconds
+            upper = datetime.fromtimestamp(boundary, timezone.utc)
         # MT5 broker timestamps can be server-wall time (+2/+3 across DST).
         # A trusted operator must supply INDEPENDENT UTC evidence per chunk.
         # Matching broker ticks to broker bars alone cannot establish UTC.
@@ -108,7 +114,7 @@ def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidenc
         evidence_hash = proof.get("source_sha256")
         if (proof.get("verified") is not True
                 or proof.get("time_basis") != "INDEPENDENT_UTC"
-                or type(shift) is not int or not -12 <= shift <= 14
+                or type(shift) is not int or not MIN_SHIFT_HOURS <= shift <= 14
                 or not isinstance(evidence_hash, str)
                 or re.fullmatch(r"[a-fA-F0-9]{64}", evidence_hash) is None):
             raise ValidationError("BROKER_BAR_CLOCK_NOT_VERIFIED")
@@ -118,67 +124,46 @@ def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidenc
                                    time_basis="INDEPENDENT_UTC",
                                    source_sha256=evidence_hash))
         # Query using verified server-clock coordinates for this exact chunk.
-        # The cutoff and closed-bar checks happen AFTER UTC conversion.
-        rows = broker.copy_rates_range(
-            symbol, frame, cursor + timedelta(hours=shift),
-            upper + timedelta(hours=shift) - timedelta(microseconds=1))
-        if rows is None:
-            yield None, (cursor.isoformat(), upper.isoformat(), "BROKER_HISTORY_UNAVAILABLE")
-            missing_until = upper
-        elif len(rows) == 0:
-            yield None, (cursor.isoformat(), upper.isoformat(), "BROKER_SERVER_EMPTY")
-            missing_until = upper
+        raw_start = cursor + timedelta(hours=shift)
+        raw_end = upper + timedelta(hours=shift)
+        rows = broker.copy_rates_range(symbol, frame, raw_start, raw_end - timedelta(microseconds=1))
+        if rows is None or len(rows) == 0:
+            reason = "BROKER_HISTORY_UNAVAILABLE" if rows is None else "BROKER_SERVER_EMPTY"
+            yield None, (cursor.isoformat(), upper.isoformat(), reason)
         else:
             if len(rows) > 50000:
                 raise ValidationError("DEVELOPMENT_CHUNK_OVER_LIMIT")
             dedup = {}
-            outside = 0
+            lower_epoch, upper_epoch = raw_start.timestamp(), raw_end.timestamp()
             for raw in rows:
-                # Holdout, alignment and value checks run on every returned row first.
-                # MT5 answers a request that precedes its local history window
-                # ("Max bars in chart") with the earliest stored bar instead of nothing;
-                # such rows belong to another chunk and its clock shift, so they are
-                # dropped here and the chunk is reported as unavailable.
                 try:
-                    epoch = int(raw["time"]) - shift * 3600
-                except (KeyError, ValueError, TypeError) as error:
+                    nominal = operator.index(raw["time"])
+                except (KeyError, ValueError, TypeError, OverflowError) as error:
                     raise ValidationError("development_bar_time_invalid") from error
-                if not cursor.timestamp() <= epoch < upper.timestamp():
-                    if epoch >= DEV_CUTOFF_UTC.timestamp():
+                if not lower_epoch <= nominal < upper_epoch:
+                    # Only the nominal open is known. Check the latest possible close
+                    # across all supported offsets before discarding this stray.
+                    if nominal > latest_safe_raw_open:
                         raise ValidationError("holdout_data_forbidden")
-                    outside += 1
                     continue
-                row = _row(raw, minutes, start, end, shift_hours=shift)
-                if row is None:
-                    continue
-                key = row[0]
-                if key in dedup and dedup[key] != row:
+                row = _row(raw, minutes, cursor, upper, shift_hours=shift)
+                if nominal in dedup and dedup[nominal] != row:
                     raise ValidationError("DEVELOPMENT_CONFLICTING_BAR")
-                dedup[key] = row
+                dedup[nominal] = row
+
+            # Finish each chunk before advancing. Every emitted interval starts
+            # exactly where its predecessor ended, regardless of the next response.
+            covered = cursor.isoformat()
             for key in sorted(dedup):
                 row = dedup[key]
-                opened = datetime.fromisoformat(row[0])
-                if previous is None and opened > missing_until:
-                    yield None, (missing_until.isoformat(), opened.isoformat(), "BROKER_BAR_GAP")
-                if previous is not None:
-                    if opened <= previous:
-                        if opened == previous:
-                            continue
-                        raise ValidationError("DEVELOPMENT_BARS_NOT_MONOTONIC")
-                    gap_start = previous + timedelta(minutes=minutes)
-                    gap_start = max(gap_start, missing_until)
-                    if opened > gap_start:
-                        yield None, (gap_start.isoformat(), opened.isoformat(), "BROKER_BAR_GAP")
-                previous = opened
+                if covered < row[0]:
+                    yield None, (covered, row[0], "BROKER_BAR_GAP")
                 yield row, None
-            if not dedup and outside:
-                yield None, (cursor.isoformat(), upper.isoformat(), "BROKER_RETURNED_OUT_OF_RANGE")
-                missing_until = upper
+                covered = row[-1]
+            if covered < upper.isoformat():
+                reason = "BROKER_BAR_GAP" if dedup else "BROKER_RETURNED_OUT_OF_RANGE"
+                yield None, (covered, upper.isoformat(), reason)
         cursor = upper
-    if previous is not None:
-        tail = max(previous + timedelta(minutes=minutes), missing_until)
-        if tail < end:
-            yield None, (tail.isoformat(), end.isoformat(), "BROKER_BAR_GAP")
 
 
 def _archive(broker, symbol, timeframe, start, end, root, chunk_days, metadata):
@@ -261,7 +246,7 @@ def _iter_archive(path, record, start, end):
     if (not isinstance(evidence, list) or not evidence
             or any(e.get("time_basis") != "INDEPENDENT_UTC"
                    or type(e.get("shift_hours")) is not int
-                   or not -12 <= e["shift_hours"] <= 14
+                   or not MIN_SHIFT_HOURS <= e["shift_hours"] <= 14
                    or not isinstance(e.get("source_sha256"), str)
                    or re.fullmatch(r"[a-fA-F0-9]{64}", e["source_sha256"]) is None
                    for e in evidence if isinstance(e, dict))

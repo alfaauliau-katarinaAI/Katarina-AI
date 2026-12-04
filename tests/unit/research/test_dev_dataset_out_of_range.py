@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from katarina.research.dev_dataset import DEV_CUTOFF_UTC, export_dev_bars, load_dev_dataset
+from katarina.research.dev_dataset import DEV_CUTOFF_UTC, _bar_stream, export_dev_bars, load_dev_dataset
 from katarina.research.validation import ValidationError
 from tests.unit.research.test_dev_dataset_wp8a import FRAMES, FakeBroker, bar
 
@@ -46,6 +46,68 @@ class OutOfRangeTests(unittest.TestCase):
             self.assertEqual([b["time_utc"] for b in bars[:2]],
                              ["2025-10-27T00:00:00+00:00", "2025-10-27T00:05:00+00:00"])
             self.assertEqual(len({b["time_utc"] for b in bars}), len(bars))
+
+    def test_partial_then_missing_chunk_partitions_entire_request(self):
+        start = datetime(2026, 3, 11, tzinfo=UTC)
+        day = timedelta(days=1)
+        frame = timedelta(minutes=5)
+        for missing, reason in [(None, "BROKER_HISTORY_UNAVAILABLE"), ([], "BROKER_SERVER_EMPTY"),
+                                ([bar(FIRST)], "BROKER_RETURNED_OUT_OF_RANGE")]:
+            with self.subTest(reason=reason):
+                class Partial(FakeBroker):
+                    def copy_rates_range(self, symbol, timeframe, lower, upper):
+                        if lower == start + day:
+                            return missing
+                        # Unsorted, duplicate, internal gap and one harmless stray.
+                        return [bar(lower + 2 * frame), bar(lower), bar(lower), bar(FIRST)]
+
+                events = list(_bar_stream(Partial(), "EURUSD.vx", "M5", start, start + 3 * day, 1, []))
+                cursor = start.isoformat()
+                gaps = []
+                for row, gap in events:
+                    begin, end = (row[0], row[-1]) if row else gap[:2]
+                    self.assertEqual(begin, cursor)
+                    self.assertLess(begin, end)
+                    cursor = end
+                    if gap:
+                        gaps.append(gap)
+                self.assertEqual(cursor, (start + 3 * day).isoformat())
+                self.assertIn(((start + day).isoformat(), (start + 2 * day).isoformat(), reason), gaps)
+
+    def test_unaligned_start_does_not_split_a_bar_between_chunk_proofs(self):
+        start = ORIGIN + timedelta(minutes=1)
+        end = ORIGIN + timedelta(days=2)
+
+        class WholeBars(FakeBroker):
+            def copy_rates_range(self, symbol, timeframe, lower, upper):
+                return [bar(ORIGIN + timedelta(hours=h)) for h in range(4, 48, 4)
+                        if lower <= ORIGIN + timedelta(hours=h) <= upper]
+
+        evidence = []
+        events = list(_bar_stream(WholeBars(), "EURUSD.vx", "H4", start, end, 1, evidence))
+        self.assertEqual(evidence[0]["end_utc"], (ORIGIN + timedelta(days=1)).isoformat())
+        gaps = [gap for _, gap in events if gap]
+        self.assertEqual(gaps, [(start.isoformat(), (ORIGIN + timedelta(hours=4)).isoformat(),
+                                 "BROKER_BAR_GAP")])
+        self.assertEqual(len(events), 12)
+        self.assertEqual(events[-1][0][-1], end.isoformat())
+
+    def test_unverified_stray_checks_latest_possible_close_before_prices(self):
+        from unittest.mock import Mock
+        broker = Mock(wraps=MaxBarsBroker())
+        end = ORIGIN + timedelta(days=1)
+        for minutes in (60, 12 * 60 + 4, 12 * 60 + 5):
+            # Timestamp only: an out-of-window price must never be inspected.
+            broker.copy_rates_range.return_value = [
+                {"time": int((DEV_CUTOFF_UTC - timedelta(minutes=minutes)).timestamp())}]
+            with self.subTest(minutes=minutes):
+                stream = _bar_stream(broker, "EURUSD.vx", "M5", ORIGIN, end, 1, [])
+                if minutes == 12 * 60 + 5:
+                    self.assertEqual(list(stream), [(None, (ORIGIN.isoformat(), end.isoformat(),
+                                                            "BROKER_RETURNED_OUT_OF_RANGE"))])
+                else:
+                    with self.assertRaisesRegex(ValidationError, "holdout_data_forbidden"):
+                        list(stream)
 
     def test_out_of_range_holdout_row_still_fails_closed(self):
         class FutureBroker(FakeBroker):
