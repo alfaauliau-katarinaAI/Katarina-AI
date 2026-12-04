@@ -1,5 +1,10 @@
 # Perubahan material Katarina AI
 
+## 2026-12-04 - Audit gabungan A0 (Claude): exporter dev menolak bar di luar rentang chunk
+
+- Akar masalah A0-D2: `common.ini` terminal MT5 VPS `MaxBars=100000`; `copy_rates_range` hanya melayani ~100.000 bar M5 terakhir per simbol dan menjawab permintaan sebelum jendela itu dengan satu bar tertua yang tersimpan (XAU 2025-07-08, EUR/GBP 2025-07-31). File history lokal 2024 tetap ada (`2024.hcc`). Bukan bukti histori broker 2024 hilang.
+- `research/dev_dataset._bar_stream` kini membuang baris yang jatuh di luar chunk yang diminta (setelah cek holdout) dan mencatat gap `BROKER_RETURNED_OUT_OF_RANGE`. Sebelumnya bar itu dikonversi memakai shift jam chunk lain; lintas DST menghasilkan error menyesatkan `development_bar_time_unaligned`. Tes regresi `test_dev_dataset_out_of_range.py`. Tidak ada perubahan threshold, observer, Risk Governor atau promotion lock.
+
 ## 2026-12-04 - Integrasi staging A0 untuk audit gabungan
 
 - Konsolidasi #319, #320, #321, #322 ke satu paket audit; tidak merge main, deploy, atau mengubah aturan Owner. Semua riwayat asal dipertahankan.

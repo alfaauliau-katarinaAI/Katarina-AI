@@ -132,7 +132,22 @@ def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidenc
             if len(rows) > 50000:
                 raise ValidationError("DEVELOPMENT_CHUNK_OVER_LIMIT")
             dedup = {}
+            outside = 0
             for raw in rows:
+                # Holdout, alignment and value checks run on every returned row first.
+                # MT5 answers a request that precedes its local history window
+                # ("Max bars in chart") with the earliest stored bar instead of nothing;
+                # such rows belong to another chunk and its clock shift, so they are
+                # dropped here and the chunk is reported as unavailable.
+                try:
+                    epoch = int(raw["time"]) - shift * 3600
+                except (KeyError, ValueError, TypeError) as error:
+                    raise ValidationError("development_bar_time_invalid") from error
+                if not cursor.timestamp() <= epoch < upper.timestamp():
+                    if epoch >= DEV_CUTOFF_UTC.timestamp():
+                        raise ValidationError("holdout_data_forbidden")
+                    outside += 1
+                    continue
                 row = _row(raw, minutes, start, end, shift_hours=shift)
                 if row is None:
                     continue
@@ -156,6 +171,9 @@ def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidenc
                         yield None, (gap_start.isoformat(), opened.isoformat(), "BROKER_BAR_GAP")
                 previous = opened
                 yield row, None
+            if not dedup and outside:
+                yield None, (cursor.isoformat(), upper.isoformat(), "BROKER_RETURNED_OUT_OF_RANGE")
+                missing_until = upper
         cursor = upper
     if previous is not None:
         tail = max(previous + timedelta(minutes=minutes), missing_until)
