@@ -138,11 +138,22 @@ def _returns(closes: dict[int, float]) -> dict[int, float]:
     return {t: p - closes[t - 300] for t, p in closes.items() if t - 300 in closes}
 
 
+# Modules whose code determines the report bytes; hashed so a report binds to all of them.
+_DEPENDENCIES = ("katarina.research.historical_clock_v2", "katarina.engines.exposure",
+                 "katarina.domain.market_calendar", "katarina.persistence.canonical",
+                 "katarina.research.dev_dataset")
+
+
 def _code_provenance() -> dict:
-    """Hash of this module with normalised line endings, so a report binds to the code that made it."""
-    source = Path(__file__).read_bytes().replace(b"\r\n", b"\n")
-    return dict(module="katarina.research.historical_clock_v2",
-                module_sha256=hashlib.sha256(source).hexdigest())
+    """SHA-256 of this module and its result-determining dependencies, line endings normalised."""
+    import importlib
+
+    def sha(name: str) -> str:
+        source = Path(importlib.import_module(name).__file__).read_bytes().replace(b"\r\n", b"\n")
+        return hashlib.sha256(source).hexdigest()
+
+    return dict(module=_DEPENDENCIES[0], module_sha256=sha(_DEPENDENCIES[0]),
+                dependencies={name: sha(name) for name in _DEPENDENCIES[1:]})
 
 
 def _review(plan: Plan) -> dict:
@@ -218,7 +229,11 @@ def _robust_duel(window: Feed, times: list[int], x: list[float], y: list[float],
     xx, yy, zz = ([v for i, v in enumerate(series) if i not in removed] for series in (x, y, z))
     mine, rival = _score(xx, yy), _score(xx, zz)
     evidence.update(trimmed_common=len(xx), trimmed_winner=_fmt(mine), trimmed_rival=_fmt(rival))
-    if mine is None or rival is None or mine < MIN_R or mine - rival < MIN_MARGIN:
+    if mine is None or rival is None:
+        # Fewer than MIN_INFORMATIVE_PAIRS rows (or no variance) left after the joint trim:
+        # still a rejection, but for missing support rather than for an outlier.
+        return "INSUFFICIENT_TRIMMED_SUPPORT", evidence
+    if mine < MIN_R or mine - rival < MIN_MARGIN:
         return "OUTLIER_SENSITIVE", evidence
 
     ranks = _midranks(x)
@@ -249,6 +264,17 @@ def _robust_duel(window: Feed, times: list[int], x: list[float], y: list[float],
         if mine < MIN_BLOCK_R or mine - rival < MIN_MARGIN:
             return "BLOCK_INCONSISTENT", evidence
     return "PASS", evidence
+
+
+def _evidence_scope(observed: list[dict], comparisons: list[dict]) -> dict:
+    """The offset is a whole-sample verdict. Observed rows are the winner's paired returns; each
+    duel and its trim used only a subset, so a row is covered, not individually proven."""
+    duels = [row["robust"] for row in comparisons if "robust" in row]
+    return dict(level="SAMPLE", observed=len(observed),
+                informative=sum(1 for row in observed if row["informative"]),
+                min_duel_common=min((d["informative_common"] for d in duels), default=None),
+                min_duel_trimmed=min((d.get("trimmed_common", 0) for d in duels), default=None),
+                per_timestamp_proof=False)
 
 
 def diagnose(plan: Plan, trusted_plan_sha256: str, broker: Path, reference: Path) -> dict:
@@ -302,7 +328,9 @@ def diagnose(plan: Plan, trusted_plan_sha256: str, broker: Path, reference: Path
         if reason == "PASS":
             # Retain F1's full-feed eligibility and winner floor. Compare rivals only
             # on identically trimmed support, never by ranking unrelated samples.
-            if any(v is None for v in trimmed.values()) or trimmed[winner] < MIN_R:
+            if any(v is None for v in trimmed.values()):
+                reason = "INSUFFICIENT_TRIMMED_SUPPORT"
+            elif trimmed[winner] < MIN_R:
                 reason = "OUTLIER_SENSITIVE"
         if reason == "PASS":
             for row in comparisons:
@@ -320,7 +348,8 @@ def diagnose(plan: Plan, trusted_plan_sha256: str, broker: Path, reference: Path
             for t in support[winner]:
                 moment = datetime.fromtimestamp(t - winner * 3600, timezone.utc)
                 observed.append(dict(raw=t, offset=winner, eu_dst=is_eu_dst(moment),
-                                     us_dst=is_us_dst(moment)))
+                                     us_dst=is_us_dst(moment),
+                                     informative=a[t] != 0 and b[t - winner * 3600] != 0))
     body = dict(plan=asdict(plan), plan_sha256=trusted_plan_sha256, code=_code_provenance(),
                 method=dict(offsets=[OFFSETS.start, OFFSETS.stop - 1],
                             min_informative_pairs=MIN_INFORMATIVE_PAIRS, min_r=_fmt(MIN_R),
@@ -331,6 +360,7 @@ def diagnose(plan: Plan, trusted_plan_sha256: str, broker: Path, reference: Path
                                    max_influence=_fmt(MAX_INFLUENCE), min_margin=_fmt(MIN_MARGIN)),
                 candidates=candidates, winner_offset=winner, runner_up_offset=runner_up,
                 comparisons=comparisons, diagnostic=reason, observed=observed,
+                evidence_scope=_evidence_scope(observed, comparisons),
                 review=_review(plan), formal_gate="BLOCKED")
     return dict(body=body, sha256=digest(body))
 
@@ -360,6 +390,7 @@ def matching_clock_rules(samples: list[tuple[Plan, str, Path, Path]]) -> dict:
     bases: dict[str, set[int]] = {"fixed": set(), "EU": set(), "US": set()}
     timeline: dict[int, int] = {}
     eu_states, us_states, plans = set(), set(), set()
+    informative: set[int] = set()
     for plan, pin, raw, ref in samples:
         require(plan.broker.symbol == first.broker.symbol and plan.broker.source == first.broker.source
                 and plan.broker.minutes == first.broker.minutes, "SCOPE_CONFLICT")
@@ -370,6 +401,8 @@ def matching_clock_rules(samples: list[tuple[Plan, str, Path, Path]]) -> dict:
         for row in body["observed"]:
             offset = row["offset"]
             require(timeline.setdefault(row["raw"], offset) == offset, "OFFSET_CONFLICT")
+            if row["informative"]:
+                informative.add(row["raw"])
             eu_states.add(row["eu_dst"])
             us_states.add(row["us_dst"])
             bases["fixed"].add(offset)
@@ -379,6 +412,7 @@ def matching_clock_rules(samples: list[tuple[Plan, str, Path, Path]]) -> dict:
     status = {0: "NONE", 1: "UNIQUE"}.get(len(rules), "AMBIGUOUS")
     coverage = dict(source=first.broker.source, symbol=first.broker.symbol,
                     minutes=first.broker.minutes, samples=len(samples), observed=len(timeline),
+                    informative=len(informative), evidence_level="SAMPLE",
                     first_raw=min(timeline, default=None), last_raw=max(timeline, default=None),
                     eu_dst_states=sorted(eu_states), us_dst_states=sorted(us_states),
                     valid_for="OBSERVED_RAW_TIMESTAMPS_ONLY")

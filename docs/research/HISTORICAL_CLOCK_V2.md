@@ -130,3 +130,23 @@ konsentrasi, bukan probabilitas kesalahan. Data pasar tenang dengan banyak
 ties, sesi pendek, atau gerakan aktual yang terkonsentrasi bisa ditolak.
 Feed yang konsisten salah label atau diselaraskan secara artifisial di
 sebagian besar hari tetap memerlukan verifikasi lineage independen.
+
+### Audit akhir V2.3 (Claude, 4 Desember 2026) — perubahan non-material
+
+Tidak ada ambang, kandidat, atau urutan veto yang diubah; keputusan PASS/tolak setiap
+sampel tetap sama. Perubahan hanya label dan isi report:
+
+- `INSUFFICIENT_TRIMMED_SUPPORT`: dipakai bila setelah trimming (individual atau duel
+  bersama) tersisa < 100 baris informatif atau varians nol. Sebelumnya dilaporkan sebagai
+  `OUTLIER_SENSITIVE`, sehingga kekurangan cakupan terlihat seperti veto statistik.
+  `OUTLIER_SENSITIVE` kini hanya berarti r/margin trimmed di bawah ambang.
+- `evidence_scope` dan `observed[].informative`: offset adalah verdict tingkat sampel.
+  Baris observed adalah pasangan return pemenang; tiap duel dan trim hanya memakai sebagian,
+  jadi `per_timestamp_proof=false`. `matching_clock_rules.coverage` mencatat jumlah
+  timestamp informatif dan `evidence_level=SAMPLE`.
+- `code.dependencies`: SHA-256 modul penentu hasil (`engines.exposure`,
+  `domain.market_calendar`, `persistence.canonical`, `research.dev_dataset`) selain modul
+  validator. CLI hanya mem-parse argumen; berkasnya dijaga release manifest.
+
+Report yang dibuat sebelum perubahan ini tidak lolos `verify` pada HEAD baru (hash kode
+berubah) dan harus dibuat ulang dari plan yang sama.
