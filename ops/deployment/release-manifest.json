@@ -1636,9 +1636,14 @@
       "sha256": "df4d3719a9f67ea2a21c81eabad35b9cc08256ac37e49171e4420d787f4f1642"
     },
     "src/katarina/research/dev_dataset.py": {
-      "bytes": 17822,
-      "normalized_sha256": "fae13e568fbb3daf83d9798af41cb5016b17fcec07ac34dcfa958e38aaeca59b",
-      "sha256": "fae13e568fbb3daf83d9798af41cb5016b17fcec07ac34dcfa958e38aaeca59b"
+      "bytes": 18159,
+      "normalized_sha256": "006c4ff3523300dce6995bc0cf3f05fe82c34c6fab958c2716862fe4e62729fd",
+      "sha256": "006c4ff3523300dce6995bc0cf3f05fe82c34c6fab958c2716862fe4e62729fd"
+    },
+    "src/katarina/research/historical_clock_proof.py": {
+      "bytes": 8998,
+      "normalized_sha256": "de096c9f375213d2bd2995c7a17196ced75bbf980a6e48919c13799f2fd9eb2e",
+      "sha256": "de096c9f375213d2bd2995c7a17196ced75bbf980a6e48919c13799f2fd9eb2e"
     },
     "src/katarina/research/historical_clock_v2.py": {
       "bytes": 21118,

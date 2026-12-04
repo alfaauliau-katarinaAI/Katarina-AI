@@ -123,6 +123,11 @@ def _bar_stream(broker, symbol, timeframe, start, end, chunk_days, clock_evidenc
                                    shift_hours=shift,
                                    time_basis="INDEPENDENT_UTC",
                                    source_sha256=evidence_hash))
+        if "receipt" in proof:
+            from katarina.persistence.canonical import canonical_json_bytes
+            if hashlib.sha256(canonical_json_bytes(proof["receipt"])).hexdigest() != evidence_hash:
+                raise ValidationError("CLOCK_PROOF_RECEIPT_INVALID")
+            clock_evidence[-1]["receipt"] = proof["receipt"]
         # Query using verified server-clock coordinates for this exact chunk.
         raw_start = cursor + timedelta(hours=shift)
         raw_end = upper + timedelta(hours=shift)
