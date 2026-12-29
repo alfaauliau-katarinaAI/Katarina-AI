@@ -1,6 +1,6 @@
 # Katarina AI — Roadmap Agentic Trading
 
-> Mandat Owner: bersihkan roadmap dan arahkan Katarina menjadi agentic AI trading. Versi 4 Desember 2026 (WIB), disusun Yura. **Roadmap kemampuan baru; aturan tetap Owner bagian 1–7 dan gerbang akun riil dipertahankan utuh.** Roadmap ini tidak memberikan otorisasi trading atau promosi.
+> Mandat Owner: satu Katarina agentic AI trading, ramping dan dapat diaudit. Update Yura 29 Desember 2026 (WIB). Aturan tetap Owner dan gerbang akun riil dipertahankan utuh; roadmap bukan izin trading, deployment atau promosi.
 
 ## Mulai di sini — untuk pelaksana AI (ChatGPT, Codex, atau AI lain)
 
@@ -12,18 +12,18 @@
 
 ## Antrean kerja — enam paket kemampuan
 
-Paket A0–A5 adalah **jalur implementasi**, bukan pengganti nomor atau kriteria kelulusan Tahap 0–5 Owner. Pengembangan offline boleh paralel, kelulusan resmi dan kenaikan kewenangan tetap berurutan. Status paket staging 4 Desember 2026; status sesaat di PROJECT_STATUS. Owner meminta persiapan serial satu penulis aktif dan audit gabungan sebelum merge, mengikuti Manager Board #262; tidak memulai A1-A5 selama A0 belum selesai.
+Paket A0–A5 adalah jalur implementasi, bukan pengganti Tahap 0–5 Owner. Satu penulis, satu paket, satu PR; saat ini hanya A0 aktif. A1–A5 antre serial sampai A0 formal PASS. [Manager Board #262](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/262) adalah satu antrean eksekusi, bukan roadmap kedua.
 
 | Paket | Tujuan | Status baseline | Keluaran untuk review |
 |---|---|---|---|
-| A0 — Foundation & Data Trust | Data dan sistem dapat dipercaya | Stage 0 PASS 9/9; Stage 1 PASS 4/4; validator V2.3 READY teknis, replay 13/32 diagnostik (XAU 12, EUR 1), formal gate belum PASS | Dataset development ber-hash; bukti clock bar/tick, sesi, biaya, coverage; observer, recovery dan audit |
+| A0 — Foundation & Data Trust | Data dan sistem dapat dipercaya | Stage 0 PASS 9/9; Stage 1 PASS 4/4; A0 engineering merged #322, main CI PASS; tiga sampel M5 250k PASS; formal data BLOCKED | Dataset development ber-hash; bukti clock bar/tick, sesi, biaya, coverage; observer, recovery dan audit |
 | A1 — Time Machine | Estimasi BUY/SELL, TP/SL/TIMEOUT dan biaya | 42/42 tes replay; 10.000 fixture stress PASS; prototipe probabilitas 9/9 tes, 10.000 jalur sintetis; belum integrasi atau kalibrasi | Replay tick dan forecast kausal, baseline, sensitivity, receipt sebelum outcome; uji pada data sah |
 | A2 — Market Intelligence & Scanner | Persepsi pasar dan ranking peluang | Alat riset tersedia; Tahap 2 belum PASS | Filter terdaftar, bukti biaya/gerak, ranking dan alasan WAIT; validasi Tahap 2 |
 | A3 — Decision, Entry/Exit & Risk | Rencana posisi yang dapat diaudit, veto independen | Alat risk/demo tersedia; Tahap 3–4 belum PASS | Keputusan shadow, rencana entry/exit, risk veto, simulasi failure/reconciliation; promosi hanya lewat gerbang |
 | A4 — Agentic Learning & Operations | Riset mandiri, memori ilmiah, pemulihan tugas | Belum ada acceptance end-to-end | Orkestrasi satu brain, registry, checkpoint, budget, drift, alerts, evaluasi kausal dan proposal perubahan |
 | A5 — Calibration & Controlled Trading | Kepercayaan terkalibrasi, DEMO lalu kemungkinan LIVE | Level 0; LIVE OFF; belum ada strategi lulus | Tahap 0–5 sesuai gerbang; persetujuan akun/strategi, DEMO dan syarat akun riil terpisah |
 
-**Critical path sekarang:** A0 (review clock V2, data tick/cost/session/coverage) → A1 (integrasi offline, evaluasi dev) → A2 (filter & scanner) → A3 (risk, shadow, validasi strategi) → A5 (kelulusan dan otorisasi bertahap). A4 dan tes sintetis A1–A3 boleh disiapkan paralel sesuai aturan. Tidak menunggu berulang untuk Stage 0/1 yang sudah lulus. Prioritaskan XAUUSD dan EURUSD; cakupan tujuh simbol WP8 tetap harus dibuktikan, jangan mengklaim lengkap dari dua simbol.
+**Critical path:** A0 (provenance, data, trust/signature, freeze) → A1 (Time Machine) → A2 (scanner) → A3 (decision/risk) → A4 (agentic research/recovery) → A5 (calibration/controlled trading). Tidak mengulang tahap 0/1 yang sudah lulus. XAUUSD adalah spesialisasi utama; EURUSD pembanding, tujuh simbol WP8 wajib dibuktikan. Hanya tugas A0 yang aktif; lainnya tidak memulai coding atau eksperimen sampai gerbang A0 lulus.
 
 ## Arsitektur target — satu agent, alat terkontrol
 
@@ -42,38 +42,38 @@ Satu `UnifiedKatarinaBrain` mengoordinasikan modul canonical. LLM/agent boleh me
 ### A0 — Foundation & Data Trust (P0)
 
 - Pertahankan observer resmi satu, health/ledger/tick reconciliation, Stage 0 PASS historis; WP6 recovery pascareboot dan cakupan tujuh simbol tetap terbuka.
-- WP8a/c/d: validator V2.3 READY teknis setelah audit F1-F8; integrasi staging menunggu audit gabungan. Replay final 9/28 dan tambahan XAU 4/4 menghasilkan 13/32 PASS diagnostik. XAU 12 sampel M5 teramati mendukung aturan EU standard +2/DST +3 secara unik; EUR satu sampel masih AMBIGUOUS. Lengkapi cakupan dan provenance semua simbol/periode, tanpa ekstrapolasi ke seluruh 2024–2026 atau jam tick. Arsip Maret lama anomali 100x tetap dikecualikan; referensi pengganti diperiksa hash. Bukti [#255](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/255).
-- Akuisisi MT5 aktif hanya scope read-only terbatas yang Owner setujui pada 3 Desember: terminal/akun/server yang sama, AutoTrading OFF, RAM tersedia minimal 450 MiB, disk minimal 2 GiB, heartbeat maksimal 150 detik, nol consecutive failures/order, timeout/stop otomatis; tidak ada terminal kedua, restart, perubahan akun atau bulk tanpa rencana resource. Pilot sudah berhasil dan guard RAM pernah bekerja. Data private, tidak masuk Git. CLI isolated existing tidak dibypass/dimodifikasi untuk memalsukan attestation.
+- WP8a/c/d: validator V2.3 dan perbaikan R3/N1 merged ke `main` melalui #322 (`258bbcdd`), CI PASS, bukan deployment. Sampel clock lintas-feed mendukung EU +2/+3 hanya pada interval yang diuji; tidak boleh diekstrapolasi ke seluruh periode/tick. [HISTORICAL_CLOCK_V2](research/HISTORICAL_CLOCK_V2.md) mengikat bukti interval broker, reviewer dan authority independen dengan kunci yang dipercaya Owner, WP8c/d, native timeframe, tick/session/cost/gap dan manifest. Arsip Maret anomali 100x tetap dikecualikan.
+- Akuisisi same-host dibatasi izin Owner khusus tanggal 29 Des: satu MT5, akun/server/profile Windows yang terpin, AutoTrading OFF, observer WAITING segar dan nol order/failures, quiesce, RAM/disk guard, rollback. Diagnostic MaxBars 150k/200k/250k selesai; 250k EURUSD.vx Sep 2026 dan Jul 2025, XAUUSD.vx Jan 2024 masing-masing 12/12 M5. Konfigurasi 100k dipulihkan dan observer sehat. Ini hanya diagnostik; tidak berarti cakupan tujuh simbol atau ekspor bulk diizinkan. Jangan menaikkan MaxBars/restart berulang; tindakan operasional berikutnya perlu rencana guard spesifik. Data private, tidak masuk Git.
 - Pisahkan raw broker bar/tick, referensi eksternal, development dan holdout. Bukti tick UTC, urutan milidetik, sesi efektif, contract/spread/commission/swap/slippage, gap, range, coverage dan SHA-256 manifest harus PASS sebelum backtest resmi. WP10a forward hanya deskriptif; WP10b biaya penuh. WP14 auditor yang sudah ada menjadi gerbang. Tidak menebak kalender, biaya atau isi gap.
 - Acceptance: `READY_TO_BACKTEST=PASS` hanya dengan semua bukti dan review; jika belum, laporkan BLOCKED dan alasan. Prioritas data XAUUSD pre-cutoff, lalu simbol inti lain. Tidak perlu VPS tambahan kecuali kapasitas terbukti tidak cukup dan Owner menyetujui.
 
-### A1 — Time Machine (P0, paralel teknis)
+### A1 — Time Machine (MENUNGGU A0)
 
 - Gunakan `research/tick_replay` dan alat validasi existing; audit prototipe probabilitas private sebelum membuat modul reusable terisolasi. Dua hasil berbeda: replay aturan deterministik dan simulasi distribusi kemungkinan masa depan. Data sintetis bukan real tick atau alpha.
 - Spesifikasi sebelum eksperimen: horizon berbasis waktu, entry/SL/TP, volatility/regime, sampling kausal (mis. moving-block bootstrap dari tick development), seed, ukuran sampel hingga 10.000 jalur, fill bid/ask, biaya dan slippage, timeout/ambiguitas/gap. Bandingkan BUY, SELL, WAIT; probabilitas TP, SL dan TIMEOUT berjumlah 1, laporkan ketidakpastian Monte Carlo dan keterbatasan model, bukan confidence pasar yang sudah terkalibrasi.
 - Forecast receipt ditulis immutable/hash sebelum outcome diakses: as-of, history end, dataset/strategy/code/config, probabilitas, biaya, horizon dan seed. Evaluator terpisah membaca label yang sah setelah horizon; no look-ahead, overlap purging/embargo bila perlu, no holdout tuning. Reproduksi deterministik dan baseline sederhana.
 - Acceptance teknis: unit/integration negatif, 10.000 jalur sampai selesai dengan batas resource, biaya/sisi quote/first hit/timeout benar, prediksi tidak berubah karena future poisoning. Acceptance pasar: data A0 sah, preregistrasi, walk-forward development, evaluasi net expectancy/baseline/cost 1,5x/2x; calibration resmi mengikuti Tahap 5 (bukan 10.000 simulasi = 10.000 label independen).
 
-### A2 — Market Intelligence & Scanner (P1)
+### A2 — Market Intelligence & Scanner (MENUNGGU A1)
 
 - Perkuat perception, `research/market_intelligence.py`, context export dan WP9a; regime trend/range/shock, volatilitas, struktur multi-TF, spread/range, liquidity dan sesi. News: sumber terpercaya, waktu publikasi/as-of, relevansi, freshness; sumber gagal menghasilkan WAIT sesuai kebijakan.
 - Scanner membandingkan instrumen yang sah dan alternatif BUY/SELL/WAIT memakai data kualitas, biaya, konteks dan estimasi A1; semua kandidat dan penolakan tercatat. Tidak menghapus filter karena mengurangi entry.
 - Acceptance Tahap 2: preregistrasi development-only, biaya terhadap gerak menguntungkan lebih baik daripada tanpa filter, seluruh WAIT punya alasan. WP5 ranking, WP8b setup, WP9c/d counterfactual hanya development; forward/holdout hanya diagnosis frekuensi WAIT, bukan seleksi PnL. Tidak promosi filter otomatis.
 
-### A3 — Decision, Entry/Exit & Risk (P1)
+### A3 — Decision, Entry/Exit & Risk (MENUNGGU A2)
 
 - Planner menyusun alternatif entry, stop/target, holding horizon, expected net R, downside, sizing, invalidation dan WAIT. Pakai decision brain canonical, risk overlay dan outbox existing; veto independen selalu final. Rencana kosong/tidak lengkap ditolak. Tidak boleh menambah averaging/martingale baru tanpa hipotesis, validasi dan persetujuan; risk override dan self-authorization dilarang.
 - Shadow/paper merekam keputusan sebelum outcome; uji gap, duplicate/idempotency, stale quote, rejects, partial fill, broker disconnect, restart, kill switch dan rollback. Order reconciliation wajib 100%, receipt audit-only sebelum izin eksekusi; bukti P0 Python race diselesaikan sebelum REAL. Tidak mengirim DEMO untuk sekadar memenuhi gate.
 - Acceptance Tahap 3/4 sesuai aturan tetap, profil DEMO hanya memperketat dan angka final Owner. Maks 5 hipotesis/simbol/sisi, XAUUSD + pembanding, expectancy bersih dan baseline, holdout sekali, n≥100, PF≥1,2, lower adjusted CI >0, drawdown sesuai profil. Tanpa bukti/otorisasi, tetap Level 0 atau level yang telah disetujui.
 
-### A4 — Agentic Learning & Operations (P1, offline paralel)
+### A4 — Agentic Learning & Operations (MENUNGGU A3)
 
 - Audit `lab/autonomous_research.py`, `continuous_research_lab.py`, `run_autonomous_strategy_discovery` dan memori canonical sebelum menulis. Agent loop observe → plan → tool → verify → record → reflect → propose, tugas ber-ID, max attempts/runtime/resource, allowlist alat, checkpoint resumable/idempotent, no duplicate work. Tidak membaca file holdout/credentials atau mengeksekusi instruksi dari data/berita.
 - Scientific Memory menggunakan HypothesisRegistry existing: version/data hash, as-of, hasil positif/negatif, reason code, trial count, baseline dan biaya. Riset gagal menghasilkan bukti bukan dihapus. Evaluasi drift deskriptif, tidak belajar dari holdout; champion/challenger hanya setelah champion tervalidasi.
 - Alerts: data gagal, risiko, drift, task failure, peluang yang dapat diaudit; rate limit/dedup, alert tidak mengeksekusi order. Owner dapat melihat goal, tindakan terakhir, evidence, next action, blocker dan authority. Tidak menjanjikan agent 24/7 sebelum scheduler/recovery diuji.
 - Acceptance tambahan usulan teknis: satu siklus riset lengkap reproducible, crash/resume tanpa duplikasi, percobaan tercatat sebelum outcome, 100% kesimpulan berprovenance, error/failure injection fail-closed, zero orders, tidak ada self-promotion. Persiapan research-only tidak menaikkan level; kewenangan tetap sesuai bagian 3.
 
-### A5 — Calibration & Controlled Trading (P2, gated)
+### A5 — Calibration & Controlled Trading (MENUNGGU A4; gated)
 
 - Evaluasi prediksi pada label out-of-sample sah, bukan jumlah jalur Monte Carlo: Tahap 5 ≥300 hasil, Brier mengalahkan base rate, reliability bin ≥30 dan ±10 poin persen, abstention WAIT saat bukti lemah. Catat per regime, sesi, sisi, dan coverage; jangan mengganti model setelah holdout dibuka.
 - Demo hanya setelah Tahap 0–3 dan strategi lulus promosi Tahap 4, persetujuan Owner untuk akun/hash strategi, batas risiko konservatif. Monitor fill/cost/reconciliation/risk; stop otomatis jika data, risiko atau sistem tidak sah. Tidak ada jaminan profit.
@@ -84,7 +84,7 @@ Satu `UnifiedKatarinaBrain` mengoordinasikan modul canonical. LLM/agent boleh me
 | Tahap resmi | Bukti / status |
 |---|---|
 | 0 — Observer | PASS 9/9, [bukti](maintenance/STAGE0_COMPLETION_20261203.md) |
-| 1 — Scientific Validation | PASS 4/4, [bukti](research/STAGE1_ACCEPTANCE_20261203.md); PR #318 dan receipt #262, dokumentasi #319 menunggu review |
+| 1 — Scientific Validation | PASS 4/4, [bukti](research/STAGE1_ACCEPTANCE_20261203.md); PR #318 dan receipt #262, integrasi dokumentasi dan engineering #322 merged; data formal belum lulus |
 | 2 — Market Intelligence | Alat tersedia; acceptance belum PASS |
 | 3 — Risk & Execution | Alat tersedia; acceptance belum PASS |
 | 4 — Adaptive Strategy | Riset awal; belum ada strategi lulus gerbang |
@@ -92,18 +92,11 @@ Satu `UnifiedKatarinaBrain` mengoordinasikan modul canonical. LLM/agent boleh me
 
 **Definisi progres:** laporkan CODE / TEST / REVIEW / MERGED / DEPLOYED / ACCEPTANCE / AUTHORITY secara terpisah; 2/6 tahap resmi lulus, bukan 33% kemampuan trading. Tidak membuat persentase baru tanpa denominator yang ditetapkan.
 
-## Antrean eksekusi berikutnya (urut)
+## Tugas berikutnya — satu paket aktif
 
-| Urutan | Deliverable | Syarat selesai |
-|---|---|---|
-| 1 | A0: spesifikasi V2 clock + review, audit data/cost/session | Laporan reproducible dan gate formal; #255 tetap terbuka sampai PASS |
-| 2 (paralel) | A1: integrasi prototipe offline yang sudah diuji, forecast receipt dan evaluator | PR, tes negatif, CI, review; tidak ada live changes |
-| 3 | A0/A1: tick development XAUUSD + pembanding, frozen manifest, cost evidence | Dataset sah; jalankan replay/forecast hanya sesuai persetujuan |
-| 4 | A2/A3: scanner/filter/ranking dan rencana entry/exit, Risk Governor | Validasi Tahap 2–3 dan preregistrasi Tahap 4 |
-| 5 (paralel teknis) | A4: audit agent loop existing, task/registry/checkpoint/alerts | Uji research-only end-to-end dengan batas resource |
-| 6 | A5: OOS, holdout final sekali, calibration, DEMO/LIVE gate | Bukti resmi dan persetujuan eksplisit, bukan berdasarkan jadwal |
+**A0 / #255:** (1) minta sumber yang mengikat identitas server ValetaxIntl-Live2 dan interval UTC/DST dari broker/independen; (2) verifikasi cakupan bar native dan tick tujuh simbol exact `.vx` (`XAUUSD`, `NAS100`, `US30`, `JPN225`, `EURUSD`, `GBPUSD`, `USDJPY`), sesi/biaya/kontrak/gap dan cutoff `2026-10-13T00:00:00Z`; (3) reviewer dan authority berbeda dengan trust store sah, bukti WP8c/d dan receipt reproducible; (4) freeze dataset/hash, independent audit dan verdict. Hanya `READY_TO_BACKTEST=PASS` mengizinkan A1. Jika sumber/izin/resource tidak cukup, BLOCKED, bukan mengulangi pilot atau mengganti simbol. WP6 reboot tetap belum terbukti; jadwalkan hanya dengan izin dan guard khusus, tanpa mengulang Stage 0.
 
-**Catatan 4 Des 2026 (audit gabungan #322):** mandat Owner terbaru di [#262](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/262) adalah serial, A0 saja; baris bertanda "paralel" di atas ditangguhkan sampai A0 selesai. Spesifikasi dan validator clock V2.3 di baris 1 sudah selesai teknis; sisa A0 adalah data D1–D4 (#255). Paket staging #322 menggabungkan #319–#322 atas permintaan Owner; di luar itu tetap satu paket satu PR.
+**Gate masa depan:** #29 adalah definisi holdout beku (tidak dibuka untuk tuning); #24 persyaratan native MT5/Stage35/36/38; #31 bukti shadow/risk/biaya; #313 sumber eksternal Dukascopy alternatif, bukan Valetax. Seluruh pekerjaan ini tidak aktif sebelum giliran paket di atas. Rujukan tetap hidup sebagai bukti, bukan antrean tambahan.
 
 ## Prinsip utama
 

@@ -1,5 +1,11 @@
 # Perubahan material Katarina AI
 
+## 2026-12-29 - Perapian struktur dan satu jalur menuju Katarina agentic
+
+- Hanya dokumen: ringkas CLAUDE/MEETING, satu antrean A0–A5 serial, status #322/pilot 250k terbaru, aturan Owner dari `## Prinsip utama` ke akhir ROADMAP tidak berubah. Substansi runtime, policy, risk, promotion lock, manifest, data dan test tidak diubah.
+- Pindahkan audit MT5 universal ke `docs/maintenance/MT5_UNIVERSAL_DEPLOYMENT_AUDIT.md` dengan blob yang sama; hapus handoff integrasi usang dan laporan cleanup PR sekali pakai dari working tree (riwayat [pinned](https://github.com/alfaauliau-katarinaAI/Katarina-AI/blob/258bbcddf20728689b08974b83131f73cc13a2ae/docs)). P0 account-switch/EA lifecycle dan acceptance tetap terbuka. Tidak ada deployment.
+- VPS: 935 file/111 direktori ekstrak duplikat source lama dihapus setelah verifikasi byte/hash dengan ZIP 935/935 yang dipertahankan. 32 log installer dipindahkan dan diverifikasi hash. Observer WAITING, 0 kegagalan/order, checkout produksi tidak berubah. #262 adalah antrean aktif.
+
 ## 2026-12-04 - Audit R3/N1 (Claude): arsip dev diparse dari handle yang sama dengan yang di-hash
 
 - `dev_dataset._iter_archive` dulu meng-hash arsip lalu membukanya ulang lewat path; file yang ditukar (rename) atau ditulis ulang setelah hash, berukuran sama, diparse dengan harga berbeda walaupun pin manifest benar. Kini satu handle dipakai untuk hash awal dan parse, dan byte yang benar-benar diparse di-hash ulang sebelum iterator selesai (`development_file_hash_mismatch`).

@@ -12,6 +12,10 @@
 
 **Dokumen pendukung tetap dipertahankan:** [PROJECT_STATUS.md](PROJECT_STATUS.md) = **satu-satunya status operasional terakhir**; [CHANGELOG.md](../CHANGELOG.md) = ringkasan teknis perubahan **per PR/commit**; [CLAUDE.md](../CLAUDE.md) = instruksi cepat untuk pelaksana; [KATARINA_CONSTITUTION.md](../KATARINA_CONSTITUTION.md) = aturan beku. Dokumen pendukung tersebut tidak menjadi arsip perbaikan kedua.
 
+## Satu antrean eksekusi
+
+[Manager Board #262](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/262) hanya satu paket aktif (A0); [#255](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/255) bukti blocker. Issue lama tetap sebagai jejak dan gate masa depan, bukan mandat paralel. Audit deployment MT5 bertanggal ada di [maintenance/MT5_UNIVERSAL_DEPLOYMENT_AUDIT.md](maintenance/MT5_UNIVERSAL_DEPLOYMENT_AUDIT.md). Git history menyimpan dokumen superseded.
+
 ## Urutan baca hemat token
 
 1. [CLAUDE.md](../CLAUDE.md) — orientasi singkat dan batas kewenangan.
