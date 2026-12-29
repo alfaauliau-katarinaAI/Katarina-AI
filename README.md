@@ -17,7 +17,7 @@ Fokus KATARINA AI adalah menghadirkan pengalaman analisis yang praktis, terukur,
 ## Status
 
 **Development Preview / research-only. Live trading belum diaktifkan.** Edge strategi belum terbukti;
-observer read-only di VPS uji sedang disiapkan ulang (menunggu login akun demo), DEMO forward belum berjalan.
+observer read-only di VPS aktif; Tahap 0 dan 1 acceptance PASS. Data historis formal A0 masih BLOCKED; DEMO forward belum berjalan. Mulai dari [antrean tunggal #262](https://github.com/alfaauliau-katarinaAI/Katarina-AI/issues/262).
 
 [**Status lengkap**](docs/PROJECT_STATUS.md) ·
 [**Roadmap**](docs/ROADMAP.md) ·
